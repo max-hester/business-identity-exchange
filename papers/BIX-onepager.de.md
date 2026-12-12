@@ -1,33 +1,37 @@
 # BIX: die Stammdaten Ihres Unternehmens in einer Datei
 
-Max Hester. Kurzübersicht. Draft 1, 05.12.2026. Lizenz: CC BY 4.0.
+Max Hester. Kurzübersicht. BIX 1.1, Draft 1, 12.12.2026. Lizenz: CC BY 4.0.
 
 ## Was es ist
 
-BIX (Business Identity Exchange) ist eine kleine Datei mit dem, was ein anderes Unternehmen braucht, um Ihnen Rechnungen zu schreiben, Sie zu bezahlen und die richtige Stelle zu erreichen: rechtlicher Name, Anschrift, Steuernummern, Registereintrag, Bankverbindungen, die Adresse für E-Rechnungen, Ansprechstellen. Sie hängen sie an eine E-Mail an oder betten sie in eine PDF-Datei ein. Das Programm Ihres Partners liest sie ein. Sie können sie signieren, und Ihr Partner kann die Signatur gegen einen Schlüssel prüfen, den Ihre eigene Internet-Domain veröffentlicht.
+BIX (Business Identity Exchange) ist eine kleine Datei mit allem, was ein anderes Unternehmen braucht, um Ihnen Rechnungen zu schreiben, Sie zu bezahlen und mit Ihnen zu arbeiten: rechtlicher Name, Anschrift, Steuernummern, Registereintrag, Bankverbindungen, die Adresse für E-Rechnungen, Ansprechstellen. Seit Version 1.1 auch die Nachweise, die Auftraggeber sonst jedes Quartal anfordern. Sie hängen die Datei an eine E-Mail an oder betten sie in eine PDF-Datei ein. Signiert, prüft Ihr Partner sie gegen einen Schlüssel unter Ihrer eigenen Internet-Domain.
 
 ## Warum
 
-- **Niemand tippt Ihre Stammdaten mehr ab.** Heute werden sie von Hand aus E-Mail-Fußzeilen und PDF-Dateien übertragen. Eine E-Rechnung braucht sie genau.
-- **„Unsere Bankverbindung hat sich geändert“ ist der Satz des Betrügers.** Ein Programm, das Ihre frühere Datei aufbewahrt hat, erkennt, ob eine neue Datei mit anderem Konto vom selben Unterzeichner kommt. Wenn nicht, meldet es: anhalten und unter einer schon bekannten Nummer telefonisch bestätigen lassen.
+- **Niemand tippt Ihre Stammdaten mehr ab.** Heute werden sie von Hand aus E-Mail-Fußzeilen übertragen. Eine E-Rechnung braucht sie genau.
+- **„Unsere Bankverbindung hat sich geändert“ ist der Satz des Betrügers.** Ein Programm, das Ihre frühere Datei aufbewahrt hat, erkennt, ob eine neue Datei mit anderem Konto vom selben Unterzeichner kommt. Wenn nicht, hält es an.
+- **Fehlende Papiere kosten Geld.** Ohne Freistellungsbescheinigung muss ein Auftraggeber am Bau in der Regel 15 % jeder Rechnung einbehalten (§ 48 EStG). BIX trägt die Bescheinigung mit, samt Ablaufdatum.
 
-## So funktioniert es, in drei Schritten
+## Neu in BIX 1.1
 
-1. **Sie erstellen die Datei und signieren sie.** Der Signaturschlüssel entsteht auf Ihrem eigenen Rechner. Seine öffentliche Hälfte legen Sie auf Ihre Website, unter Ihrer eigenen Domain. Keine Zertifizierungsstelle, kein Konto, keine Gebühr.
-2. **Ihr Partner prüft sie.** Das Programm ruft den Schlüssel einmal unter Ihrer Domain ab und meldet dann „Signed by muster-gmbh.example“. Es nennt die Domain, damit ein Mensch sie lesen kann.
-3. **Ihr Partner bewahrt sie auf.** Trifft Ihre nächste Datei ein, hält das Programm sie gegen die aufbewahrte. Eine geänderte Bankverbindung vom selben Unterzeichner wird einem Menschen gezeigt. Eine geänderte Bankverbindung von jemand anderem wird angehalten.
+| Bereich | Inhalt |
+|---|---|
+| Erreichbarkeit | Mehrere Telefonnummern und E-Mail-Adressen, je mit Bezeichnung: mobil, Büro, Rechnungen. |
+| Nachweise | Freistellungsbescheinigung (§ 48b EStG), USt 1 TG (§ 13b UStG), Unbedenklichkeitsbescheinigungen von Krankenkasse und Berufsgenossenschaft, Betriebshaftpflicht, VSME-Nachhaltigkeitsbericht, Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO). Je mit Aussteller, Gültigkeit und Prüfsumme der PDF. |
+| Zahlung | Skonto-Staffeln und die Zahlungswege, die Sie annehmen. |
+| Bestellungen | Ob eine Bestellnummer Pflicht ist und welche Angaben auf jeder Rechnung stehen müssen. |
+| Orte | Lieferadressen und Baustellen mit Warenannahmezeiten. |
+| Vertretung | Wer allein oder gemeinsam zeichnet, Prokura, Schlüssel für signierte Dokumente. |
+
+## So funktioniert es
+
+Sie signieren die Datei mit einem eigenen Schlüssel; seine öffentliche Hälfte liegt auf Ihrer Website. Keine Zertifizierungsstelle, keine Gebühr. Ihr Partner bewahrt die Datei auf. Eine geänderte Bankverbindung von einem anderen Unterzeichner hält sein Programm an.
 
 ## Was es nicht leistet
 
-- Es beweist nicht, dass eine Domain dem Unternehmen gehört, das in der Datei steht. Eine täuschend ähnliche Domain ergibt eine gültige Datei. Jemand muss die Domain lesen.
-- Es beweist nicht, dass eine Bankverbindung dem Unternehmen gehört. Keine Bank hat etwas bestätigt. Das ist Aufgabe der Empfängerüberprüfung der Banken (Verification of Payee). Nutzen Sie beides.
-- Über einen Erstkontakt sagt es nicht mehr als den Namen der Domain. Der Schutz beginnt mit der zweiten Datei, in einem Programm, das die erste aufbewahrt hat.
-- Es ersetzt weder den Anruf unter einer bekannten Nummer noch das Vier-Augen-Prinzip.
-
-## Was neu ist und was nicht
-
-Die Kryptografie und der Schlüssel unter der Domain sind nicht neu: Signierte E-Mail (DKIM) und W3C Verifiable Credentials nutzen dieselben Bausteine. Wir haben keinen Standard und kein Produkt gefunden, das diese Teile mit den Stammdaten eines Unternehmens und einer Regel für eine geänderte Bankverbindung verbindet.
+- Es beweist nicht, dass eine Domain dem genannten Unternehmen gehört, und nicht, dass ein Konto ihm gehört. Dafür gibt es die Empfängerüberprüfung der Banken. Nutzen Sie beides.
+- Ein aufgeführter Nachweis ist Ihre eigene Angabe, keine Bestätigung der Behörde. Die Freistellungsbescheinigung lässt sich beim Bundeszentralamt für Steuern abfragen.
 
 ## Wo Sie anfangen
 
-BIX 1.0 ist Draft 1 vom 05.12.2026. Ein Medientyp ist noch nicht registriert. Das Format ist offen, und jeder darf es umsetzen. Spezifikation, Beispiele, ein kostenloses Kommandozeilenwerkzeug und Leitfäden: https://github.com/max-hester/bix. Fragen und Hinweise: Eröffnen Sie dort ein Issue.
+Das Format ist offen; jeder darf es umsetzen. Jedes Programm für BIX 1.0 liest auch 1.1. Spezifikation, Werkzeug und Leitfäden: https://github.com/max-hester/bix
