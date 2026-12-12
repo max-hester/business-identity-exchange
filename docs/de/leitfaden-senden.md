@@ -201,11 +201,6 @@ angebrachte PDF-Signatur. Ein Empfänger holt die Datei mit
 `bix extract rechnung.bix.pdf` heraus oder prüft sie an Ort und Stelle mit
 `bix verify rechnung.bix.pdf`.
 
-**Auf Ihrer Website.** Sie können Ihre aktuelle Datei unter
-`https://<Ihre Domain>/.well-known/bix.bix` bereitstellen. Eine Datei auf einer
-öffentlichen Website ist öffentlich: Nehmen Sie dort nur auf, was ohnehin in Ihrem
-Impressum steht, und senden Sie die vollständige Datei direkt an Ihre Partner.
-
 **Als vCard.** Für Adressbücher:
 
 ```

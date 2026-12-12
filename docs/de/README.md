@@ -231,8 +231,9 @@ darf jeden Namen tragen.
 
 Ein Medientyp ist noch nicht registriert. Die Spezifikation nennt in Abschnitt 1
 einen vorläufigen Herstellertyp. Rechnen Sie damit, dass er sich ändert, sobald ein
-Typ registriert ist. Auch die Pfade `/.well-known/bix-keys.json` und
-`/.well-known/bix.bix` sind bei der IANA nicht registriert. Die Endung `.bix` wird
+Typ registriert ist. Auch der Pfad `/.well-known/bix-keys.json` ist bei der IANA nicht registriert. Seit
+1.1 Draft 2 wird eine Datei nie von der Website eines Unternehmens geholt; sie kommt
+immer vom Absender. Die Endung `.bix` wird
 außerdem von einigen anderen Dateiformaten benutzt, die mit BIX nichts zu tun haben.
 Ein Doppelklick kann deshalb auf manchen Rechnern ein anderes Programm öffnen.
 

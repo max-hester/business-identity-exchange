@@ -207,9 +207,9 @@ versions apart at a glance; they are not a security check, and a file may carry 
 name.
 
 No media type is registered yet. The specification names a provisional vendor type in
-section 1; expect it to change when a type is registered. The well-known paths
-`/.well-known/bix-keys.json` and `/.well-known/bix.bix` are not registered with IANA
-either. The extension `.bix` is also used by a few unrelated file formats, so a
+section 1; expect it to change when a type is registered. The well-known path
+`/.well-known/bix-keys.json` is not registered with IANA either. Since 1.1 draft 2 a
+file is never fetched from a company's website; it always comes from the sender. The extension `.bix` is also used by a few unrelated file formats, so a
 double-click may open another program on some computers.
 
 ### Licence?

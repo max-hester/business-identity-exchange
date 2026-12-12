@@ -1,6 +1,6 @@
 # BIX: your company's details in one file
 
-Max Hester. One-pager. BIX 1.1, Draft 1, 12.12.2026. Licence: CC BY 4.0.
+Max Hester. One-pager. BIX 1.1, Draft 2, 12.12.2026. Licence: CC BY 4.0.
 
 ## What it is
 
@@ -22,6 +22,7 @@ BIX (Business Identity Exchange) is a small file with everything another company
 | Orders | Whether an order number is required, and which references must be on every invoice. |
 | Places | Delivery addresses and sites with receiving hours. |
 | Powers | Who signs alone or jointly, Prokura, keys for signed documents. |
+| DNS check | One DNS record lets anyone check an IBAN from an invoice against your domain, without a key. |
 
 ## How it works
 

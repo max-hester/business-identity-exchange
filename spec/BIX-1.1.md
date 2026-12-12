@@ -631,8 +631,12 @@ or sealed.
 A BIX file inside an invoice describes the sender of the invoice. If its data and
 the invoice disagree, the reader shows both and decides nothing by itself.
 
-**Own website.** A company MAY serve its current file at
-`https://<domain>/.well-known/bix.bix`.
+**No fetching from a website.** A file reaches the receiver from the sender: by mail,
+inside a PDF, by upload or by hand. This specification defines no address on a
+company's website from which a reader fetches the company's file, and a reader SHOULD
+NOT take a file, or a value it checks against the DNS digest record (section 13), from
+the company's website. BIX 1.0 and draft 1 of 1.1 named `/.well-known/bix.bix` for
+this; draft 2 withdraws it. Only the keys (section 6) are looked up under the domain.
 
 **vCard.** A BIX file can be turned into a vCard 4.0 for address books (see
 `mapping.md`). This loses the tax, payment and trust parts, which survive only as a

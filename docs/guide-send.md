@@ -188,10 +188,6 @@ file before the PDF is signed or sealed: the tool writes the PDF anew, and that 
 a PDF signature made earlier. A receiver takes it out with `bix extract rechnung.bix.pdf`
 or checks it in place with `bix verify rechnung.bix.pdf`.
 
-**On your website.** You may serve your current file at
-`https://<your domain>/.well-known/bix.bix`. A file on a public website is public: put
-there only what your imprint shows anyway, and send the full file to partners directly.
-
 **As a vCard.** For address books:
 
 ```
