@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { scryptSync } from 'node:crypto'
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -12,7 +13,18 @@ import pdfLib from 'pdf-lib'
 import {
   BIX_SCHEMA_1_0,
   BIX_SCHEMA_1_1,
+  DIGEST_SCRYPT,
   b64u,
+  checkDigest,
+  digestRecord,
+  digestSummary,
+  digestValue,
+  digestValuesOf,
+  digestWarnings,
+  normalizeDigestValue,
+  readDigestRecords,
+  txtStrings,
+  useScrypt,
   canonical,
   compare,
   dnsRecord,
@@ -38,6 +50,7 @@ import {
   verify,
   versionFor,
   type BixFile,
+  type DigestTag,
   type PublishedKey,
 } from '../tool/src/bix.ts'
 import { attachBix, embeddedFiles, extractBix } from '../tool/src/pdf.ts'
@@ -47,6 +60,13 @@ const read = (p: string): string => readFileSync(join(root, p), 'utf8')
 const load = (p: string): BixFile => parse(read(p)).file
 const vectors = JSON.parse(read('test/vectors.json')) as {
   keys: { seedHex: string; public: string; kid: string }[]
+  digest: {
+    salt: string
+    saltHex: string
+    values: { domain: string; tag: DigestTag; input: string; normalised: string | null; digest?: string }[]
+    make: { name: string; example: string; domain: string; fields: DigestTag[]; current: boolean; record: string }[]
+    records: { name: string; domain: string; txt: string[][]; status: string; values?: Partial<Record<DigestTag, string[]>>; fileHash?: string; expect?: unknown; current?: boolean }[]
+  }
   cases: { name: string; payload: BixFile['payload']; canonical: string; hash: string; fileName: string; signature: NonNullable<BixFile['signatures']>[number]; signedMessageHex: string }[]
 }
 const wellFormed = (JSON.parse(read('test/well-formed.json')) as { cases: { name: string; reader: '1.0' | '1.1'; file: BixFile; hash?: string; problem?: string }[] }).cases
@@ -361,7 +381,7 @@ test('the command-line tool, end to end, against a local key server', async () =
     else res.writeHead(404).end()
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
-  const env = { ...process.env, BIX_TEST_ORIGIN: `http://127.0.0.1:${(server.address() as { port: number }).port}` }
+  const env = { ...process.env, BIX_TEST_DNS: '{}', BIX_TEST_ORIGIN: `http://127.0.0.1:${(server.address() as { port: number }).port}` }
   const bix = async (...argv: string[]): Promise<{ code: number; out: string }> => {
     try {
       const r = await run(process.execPath, [bin, ...argv], { cwd: dir, env })
@@ -438,4 +458,159 @@ test('the command-line tool, end to end, against a local key server', async () =
   } finally {
     server.close()
   }
+})
+
+
+// ---------------------------------------------------------------------------------------------
+// DNS digest record (spec section 13)
+
+const nodeScrypt = (password: Uint8Array, salt: Uint8Array): Uint8Array => new Uint8Array(scryptSync(password, salt, DIGEST_SCRYPT.dkLen, { N: DIGEST_SCRYPT.N, r: DIGEST_SCRYPT.r, p: DIGEST_SCRYPT.p, maxmem: 64 * 1024 * 1024 }))
+const D = vectors.digest
+const SALT = unhex(D.saltHex)
+
+test('digest: the pure scrypt and the platform scrypt give the same digest', () => {
+  const v = D.values[0]
+  assert.equal(digestValue(v.domain, v.tag, v.normalised!, SALT), v.digest, 'pure')
+  useScrypt(nodeScrypt)
+  assert.equal(digestValue(v.domain, v.tag, v.normalised!, SALT), v.digest, 'platform')
+})
+
+test('digest: the value vectors are reproduced', () => {
+  useScrypt(nodeScrypt)
+  for (const v of D.values) {
+    assert.equal(normalizeDigestValue(v.tag, v.input), v.normalised, `${v.tag} ${v.input}`)
+    if (v.normalised !== null) assert.equal(digestValue(v.domain, v.tag, v.normalised, SALT), v.digest, `${v.tag} ${v.input}`)
+  }
+})
+
+test('digest: records made from the examples are reproduced', () => {
+  useScrypt(nodeScrypt)
+  for (const m of D.make) {
+    const payload = JSON.parse(read(`examples/src/${m.example}.json`))
+    assert.equal(digestRecord(payload, { domain: m.domain, salt: D.salt, fields: m.fields, current: m.current }), m.record, m.name)
+    assert.ok(Buffer.byteLength(m.record) < 1000)
+  }
+  assert.throws(() => digestRecord(load(`examples/unsigned/${GMBH}`).payload, { domain: 'muster-gmbh.example', salt: 'short', fields: ['iban'] }))
+})
+
+test('digest: the record vectors are read, refused or ignored as written', () => {
+  useScrypt(nodeScrypt)
+  for (const r of D.records) {
+    const lookup = readDigestRecords(r.txt.map((x) => x.join('')))
+    assert.equal(lookup.status, r.status, r.name)
+    if (r.status !== 'found') continue
+    const c = checkDigest(r.domain, lookup, r.values ?? {}, r.fileHash)
+    if (r.expect) assert.deepEqual(c.values, r.expect, r.name)
+    assert.equal(c.current, r.current, r.name)
+  }
+})
+
+test('digest: warnings and what a reader may say', () => {
+  useScrypt(nodeScrypt)
+  const rec = D.make[0].record
+  const gmbh = load(`examples/unsigned/${GMBH}`).payload
+  const ok = checkDigest('muster-gmbh.example', readDigestRecords([rec]), digestValuesOf(gmbh), payloadHash(gmbh))
+  assert.deepEqual(digestWarnings(ok), [])
+  assert.match(digestSummary(ok)!, /^IBAN, VAT ID, .* and invoice e-mail confirmed by DNS of muster-gmbh\.example$/)
+  assert.ok(!/valid|verified/i.test(digestSummary(ok)!))
+  const forged = load('examples/revisions/forged/Muster-GmbH-de7acf8e.bix').payload
+  const bad = checkDigest('muster-gmbh.example', readDigestRecords([rec]), digestValuesOf(forged), payloadHash(forged))
+  assert.deepEqual(digestWarnings(bad).map((w) => w.code), ['iban-not-in-dns', 'file-not-current'])
+  assert.equal(digestSummary(bad), null, 'no confirmation line while any value does not match')
+  const vat = checkDigest('muster-gmbh.example', readDigestRecords([rec]), { vat: ['DE999999999'] })
+  assert.deepEqual(digestWarnings(vat).map((w) => w.code), ['value-not-in-dns'])
+  const broken = checkDigest('muster-gmbh.example', readDigestRecords([rec, rec]), digestValuesOf(gmbh))
+  assert.deepEqual(digestWarnings(broken).map((w) => w.code), ['digest-record-invalid'])
+  assert.equal(digestSummary(broken), null)
+  const none = checkDigest('muster-gmbh.example', readDigestRecords([]), digestValuesOf(gmbh))
+  assert.deepEqual([none.status, digestWarnings(none), digestSummary(none)], ['none', [], null])
+  // The same record under another domain name: nothing matches, because the domain is hashed in.
+  const moved = checkDigest('andere.example', readDigestRecords([rec]), { iban: ['DE89370400440532013000'] })
+  assert.equal(moved.values[0].result, 'mismatch')
+  // A long record is split into strings of at most 255 bytes.
+  const long = `v=BIX1D; s=${D.salt}; pad=${'x'.repeat(400)}`
+  assert.deepEqual(txtStrings(long).split('" "').map((x) => x.replace(/"/g, '').length), [255, long.length - 255])
+})
+
+test('digest: a new IBAN in the DNS digest record of the held domain is continuity for the IBAN only', () => {
+  useScrypt(nodeScrypt)
+  const held = load(`examples/signed/${GMBH}`)
+  const forged = load('examples/revisions/forged/Muster-GmbH-de7acf8e.bix')
+  const genuineNext = load('examples/revisions/genuine/Muster-GmbH-de7acf8e.bix').payload
+  const newRecord = digestRecord(genuineNext, { domain: 'muster-gmbh.example', salt: D.salt, fields: ['iban'] })
+  const check = (domain: string, record: string, file: BixFile): ReturnType<typeof checkDigest> => checkDigest(domain, readDigestRecords([record]), digestValuesOf(file.payload), payloadHash(file.payload))
+  const codes = (incoming: BixFile, digest?: ReturnType<typeof checkDigest>, h = heldOf(held)): string[] => compare(h, incoming, verify(incoming, {}, '2027-03-02'), digest).map((w) => w.code)
+  // Same data, stripped of its signature: without DNS unproven; with the domain's record the IBAN change is told, the signer change stays.
+  const stripped: BixFile = { bix: '1.0', payload: forged.payload }
+  assert.deepEqual(codes(stripped), ['iban-changed-unproven'])
+  assert.deepEqual(codes(stripped, check('muster-gmbh.example', newRecord, stripped)), ['iban-changed'])
+  // A record of another domain counts for nothing, even if it publishes the IBAN.
+  const other = digestRecord(genuineNext, { domain: 'muster-gmbh-rechnung.example', salt: D.salt, fields: ['iban'] })
+  assert.deepEqual(codes(stripped, check('muster-gmbh-rechnung.example', other, stripped)), ['iban-changed-unproven'])
+  // The old record, which does not list the new account: unproven.
+  assert.deepEqual(codes(stripped, check('muster-gmbh.example', D.make[1].record, stripped)), ['iban-changed-unproven'])
+  // An unsigned held file: only a domain the receiver recorded counts.
+  const heldPlain = load(`examples/unsigned/${GMBH}`)
+  assert.deepEqual(codes(stripped, check('muster-gmbh.example', newRecord, stripped), heldOf(heldPlain)), ['iban-changed-unproven'])
+  assert.deepEqual(codes(stripped, check('muster-gmbh.example', newRecord, stripped), heldOf(heldPlain, { digestDomain: 'muster-gmbh.example' })), ['iban-changed'])
+  // Document keys gain nothing from DNS.
+  const bau = load(`examples/signed/${BAU}`)
+  const next = structuredClone(bau.payload)
+  next.meta = { ...next.meta, revision: 2 }
+  next.payment!.accounts = [{ iban: 'DE02120300000000202051' }]
+  next.entity.powers![0].keys = [{ alg: 'Ed25519', kid: OTHER.kid, key: OTHER.public }]
+  const plainNext: BixFile = { bix: '1.1', payload: next }
+  const rec = digestRecord(next, { domain: 'mustermann-bau.example', salt: D.salt, fields: ['iban'] })
+  const c = compare(heldOf(bau), plainNext, verify(plainNext, {}, TODAY), check('mustermann-bau.example', rec, plainNext)).map((w) => w.code)
+  assert.deepEqual(c, ['iban-changed', 'document-keys-changed-unproven', 'not-linked'])
+})
+
+test('digest: the command line, with DNS answers injected', async () => {
+  const run = promisify(execFile)
+  const dir = mkdtempSync(join(tmpdir(), 'bix-digest-'))
+  const bin = join(root, 'tool/bin/bix.mjs')
+  const bix = async (dns: Record<string, string[]>, ...argv: string[]): Promise<{ code: number; out: string }> => {
+    const env = { ...process.env, BIX_TEST_DNS: JSON.stringify(dns), BIX_TEST_ORIGIN: 'http://127.0.0.1:9' }
+    try {
+      const r = await run(process.execPath, [bin, ...argv], { cwd: dir, env })
+      return { code: 0, out: r.stdout + r.stderr }
+    } catch (e) {
+      const err = e as { code: number; stdout: string; stderr: string }
+      return { code: err.code, out: err.stdout + err.stderr }
+    }
+  }
+  const plain = join(root, 'examples/unsigned', GMBH)
+  const made = await bix({}, 'digest', plain, '--salt', D.salt, '--fields', 'all')
+  assert.equal(made.code, 0, made.out)
+  assert.equal(made.out.split('\n')[0], `_bix-digest.muster-gmbh.example. IN TXT "${D.make[0].record}"`)
+  assert.equal((await bix({}, 'digest', plain, '--salt', D.salt, '--fields', 'iban', '--no-current')).out.split('\n')[0], `_bix-digest.muster-gmbh.example. IN TXT "${D.make[1].record}"`)
+  assert.match((await bix({}, 'digest', plain, '--new-salt')).out, /^_bix-digest\.muster-gmbh\.example\. IN TXT "v=BIX1D; s=[A-Za-z0-9_-]{22}; f=211df962142520ab; iban=[0-9a-f]{8},[0-9a-f]{8}; vat=[0-9a-f]{8}; tax=[0-9a-f]{8}"/)
+  assert.equal((await bix({}, 'digest', plain, '--salt', D.salt, '--fields', 'nonsense')).code, 1)
+  assert.match((await bix({}, 'digest', join(root, 'examples/unsigned/Erika-Mustermann-Uebersetzungen-f57fff50.bix'), '--new-salt')).out, /private account, it is personal data/)
+
+  const dns = { '_bix-digest.muster-gmbh.example': ['v=spf1 -all', D.make[0].record] }
+  const ok = await bix(dns, 'digest-check', 'Muster-GmbH.example.', '--iban', 'DE89 3704 0044 0532 0130 00', '--vat', 'DE 123 456 789')
+  assert.equal(ok.code, 0, ok.out)
+  assert.match(ok.out, /^MATCH -- IBAN and VAT ID confirmed by DNS of muster-gmbh\.example/)
+  const no = await bix(dns, 'digest-check', 'muster-gmbh.example', '--iban', 'DE02120300000000202051')
+  assert.equal(no.code, 1)
+  assert.match(no.out, /Confirm by phone/)
+  assert.equal((await bix(dns, 'digest-check', 'muster-gmbh.example', '--leitweg', '991-12345-67')).code, 3)
+  assert.equal((await bix({}, 'digest-check', 'muster-gmbh.example', '--iban', 'DE89370400440532013000')).code, 3)
+  assert.equal((await bix({ '_bix-digest.muster-gmbh.example': ['v=BIX1D; iban=00000000'] }, 'digest-check', 'muster-gmbh.example', '--iban', 'DE89370400440532013000')).code, 2)
+  assert.equal((await bix(dns, 'digest-check', 'muster-gmbh.example', '--iban', 'DE89370400440532013001')).code, 1, 'a typed IBAN with bad check digits is an error')
+
+  // verify: the result stays UNSIGNED and its exit code stays 3; the first line names what DNS confirms.
+  const v = await bix(dns, 'verify', plain)
+  assert.equal(v.code, 3, v.out)
+  assert.match(v.out, /^UNSIGNED, IBAN CONFIRMED BY DNS OF muster-gmbh\.example\n/)
+  assert.ok(!/VALID/.test(v.out.split('\n')[0]))
+  const json = JSON.parse((await bix(dns, 'verify', plain, '--json')).out)
+  assert.equal(json.result, 'unsigned')
+  assert.equal(json.digest.values.length, 10)
+  assert.equal((await bix(dns, 'verify', plain, '--offline')).out.split('\n')[0], 'UNSIGNED')
+  // A forged revision against the held file: DNS does not know the new account.
+  const forged = await bix(dns, 'verify', join(root, 'examples/revisions/forged/Muster-GmbH-de7acf8e.bix'), '--held', join(root, 'examples/signed', GMBH))
+  assert.match(forged.out, /^VALID, KEY UNKNOWN\n/)
+  for (const code of ['not among the accounts muster-gmbh.example publishes', 'names another file as current', 'not signed by the same sender']) assert.ok(forged.out.includes(code), code)
 })

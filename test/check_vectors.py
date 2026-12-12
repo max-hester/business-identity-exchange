@@ -5,8 +5,9 @@ It recomputes the canonical form, the content hash, the default file name and th
 message of every case in vectors.json, and checks every signature with the Ed25519 reference
 code of RFC 8032. It also checks well-formedness by the published JSON Schemas
 (spec/bix-1.0.schema.json, spec/bix-1.1.schema.json) and the rules a schema cannot say, as a
-1.0 reader and as a 1.1 reader. If this file and the TypeScript tool agree, the spec can be
-implemented twice.
+1.0 reader and as a 1.1 reader. It also implements the DNS digest record of section 13
+(normalisation, scrypt digest, record parser, check) and reproduces its vectors. If this file
+and the TypeScript tool agree, the spec can be implemented twice.
 """
 import base64
 import datetime
@@ -396,6 +397,190 @@ def validate(f, reader='1.1'):
     return out
 
 
+# --- DNS digest record (section 13) ---------------------------------------------------------
+DIGEST_TAGS = ('iban', 'vat', 'tax', 'bid', 'reg', 'peppol', 'leitweg', 'cid', 'mail')
+DIGEST_MAX_BYTES = 1000
+DIGEST_MAX_VALUES = 20
+UPPER = str.maketrans('abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+LOWER = str.maketrans('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')
+DOMAIN = re.compile(r'([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?')
+
+
+def normalize_digest_value(tag, value):
+    """The normalised value for a tag, or None if it cannot be checked under that tag."""
+    v = unicodedata.normalize('NFC', value)
+    alnum = re.sub(r'[^A-Z0-9]', '', v.translate(UPPER))
+    if tag == 'iban':
+        return alnum if iban_valid(alnum) else None
+    if tag == 'vat':
+        x = re.sub(r'[^A-Z0-9+*]', '', v.translate(UPPER))
+        return x if re.fullmatch(r'[A-Z]{2}[A-Z0-9+*]{2,12}', x) else None
+    if tag in ('tax', 'bid', 'reg'):
+        return alnum or None
+    if tag == 'cid':
+        return alnum if re.fullmatch(r'[A-Z]{2}[0-9]{2}[A-Z0-9]{3}[A-Z0-9]{1,28}', alnum) else None
+    if tag == 'peppol':
+        x = re.sub(r'[ \t\r\n ]', '', v).translate(LOWER)
+        if x.startswith('iso6523-actorid-upis::'):
+            x = x[len('iso6523-actorid-upis::'):]
+        return x if re.fullmatch(r'[0-9]{4}:\S+', x) else None
+    if tag == 'leitweg':
+        x = re.sub(r'[ \t\r\n ]', '', v).translate(UPPER)
+        return x if re.fullmatch(r'[0-9]{2,12}(-[A-Z0-9]{1,30})?-[0-9]{2}', x) else None
+    if tag == 'mail':
+        x = v.strip(' \t\r\n').translate(LOWER)
+        return x if re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', x) else None
+    raise ValueError(tag)
+
+
+def normalize_domain(d):
+    d = d.strip().translate(LOWER)
+    if d.endswith('.'):
+        d = d[:-1]
+    if not DOMAIN.fullmatch(d) or len(d) > 253:
+        raise ValueError('not a domain: ' + d)
+    return d
+
+
+def digest_value(domain, tag, value, salt):
+    """First 8 hex digits of scrypt(N=2^15, r=8, p=1, dkLen=32). maxmem must be raised: 128*N*r is 32 MiB."""
+    password = ('BIX1D|%s|%s|%s' % (normalize_domain(domain), tag, value)).encode('utf-8')
+    return hashlib.scrypt(password, salt=salt, n=2 ** 15, r=8, p=1, dklen=32, maxmem=64 * 1024 * 1024).hex()[:8]
+
+
+def digest_values_of(p):
+    e = p.get('entity', {})
+    r = p.get('einvoice', {}).get('receive', {})
+    pay = p.get('payment', {})
+    mails = [r.get('email')]
+    for c in p.get('contacts', []):
+        if c.get('role') == 'invoicing':
+            mails += [c.get('email')] + [x['value'] for x in c.get('emails', [])]
+    raw = {'iban': [a['iban'] for a in pay.get('accounts', [])], 'vat': [e.get('vatId')], 'tax': [e.get('taxNumber')],
+           'bid': [e.get('businessId')], 'reg': [e.get('register', {}).get('number')], 'peppol': [r.get('peppolId')],
+           'leitweg': [r.get('leitwegId')], 'cid': [pay.get('creditorId')], 'mail': mails}
+    out = {}
+    for tag in DIGEST_TAGS:
+        vals = []
+        for x in raw[tag]:
+            n = normalize_digest_value(tag, x) if isinstance(x, str) else None
+            if n is not None and n not in vals:
+                vals.append(n)
+        if vals:
+            out[tag] = vals
+    return out
+
+
+def b64u(b):
+    return base64.urlsafe_b64encode(b).decode('ascii').rstrip('=')
+
+
+def salt_bytes(s):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{22}', s):
+        raise ValueError('salt must be 22 base64url characters')
+    b = unb64u(s)
+    if b64u(b) != s:
+        raise ValueError('salt not canonical')
+    return b
+
+
+def digest_record(p, domain, salt, fields, current):
+    vals = digest_values_of(p)
+    parts = ['v=BIX1D', 's=' + salt]
+    if current:
+        parts.append('f=' + payload_hash(p)[:16])
+    for tag in DIGEST_TAGS:
+        if tag in fields and tag in vals:
+            parts.append(tag + '=' + ','.join(digest_value(domain, tag, v, salt_bytes(salt)) for v in vals[tag]))
+    return '; '.join(parts)
+
+
+def parse_digest_record(txt):
+    """(record, None) or (None, problem). A record is {'salt', 'current', 'digests'}."""
+    if len(txt.encode('utf-8')) > DIGEST_MAX_BYTES:
+        return None, 'too long'
+    tags = []
+    for part in txt.split(';'):
+        t = part.strip(' \t')
+        if not t:
+            continue
+        m = re.fullmatch(r'([a-z][a-z0-9]*)[ \t]*=[ \t]*(.*)', t, re.S)
+        if not m:
+            return None, 'not a tag=value pair'
+        if m.group(1) in dict(tags):
+            return None, 'tag twice'
+        tags.append((m.group(1), m.group(2)))
+    d = dict(tags)
+    if not tags or tags[0] != ('v', 'BIX1D'):
+        return None, 'does not start with v=BIX1D'
+    if 's' not in d:
+        return None, 'no salt'
+    try:
+        salt_bytes(d['s'])
+    except ValueError as e:
+        return None, str(e)
+    rec = {'salt': d['s'], 'current': None, 'digests': {}}
+    if 'f' in d:
+        if not re.fullmatch(r'[0-9a-f]{16}', d['f']):
+            return None, 'bad f'
+        rec['current'] = d['f']
+    for tag in DIGEST_TAGS:
+        if tag not in d:
+            continue
+        lst = [x.strip(' \t') for x in d[tag].split(',')]
+        if not all(re.fullmatch(r'[0-9a-f]{8}', x) for x in lst) or len(lst) > DIGEST_MAX_VALUES or len(set(lst)) != len(lst):
+            return None, 'bad digest list for ' + tag
+        rec['digests'][tag] = lst
+    return rec, None
+
+
+def read_digest_records(txts):
+    """('found', record) | ('invalid', problem) | ('none', None)."""
+    ours = [t for t in txts if re.match(r'v[ \t]*=[ \t]*BIX1D[ \t]*(;|$)', t.strip())]
+    if not ours:
+        return 'none', None
+    if len(ours) > 1:
+        return 'invalid', 'more than one record'
+    rec, problem = parse_digest_record(ours[0].strip())
+    return ('found', rec) if rec else ('invalid', problem)
+
+
+def check_digest(domain, rec, values, file_hash=None):
+    salt = salt_bytes(rec['salt'])
+    out = []
+    for tag in DIGEST_TAGS:
+        for v in values.get(tag, []):
+            pub = rec['digests'].get(tag)
+            result = 'not-published' if pub is None else 'match' if digest_value(domain, tag, v, salt) in pub else 'mismatch'
+            out.append({'tag': tag, 'value': v, 'result': result})
+    current = file_hash.startswith(rec['current']) if rec['current'] and file_hash else None
+    return out, current
+
+
+def check_digest_vectors(d, check):
+    salt = bytes.fromhex(d['saltHex'])
+    check(b64u(salt) == d['salt'], 'digest: salt encoding')
+    for v in d['values']:
+        n = 'digest value %s %r' % (v['tag'], v['input'])
+        check(normalize_digest_value(v['tag'], v['input']) == v['normalised'], n + ': normalised')
+        if v['normalised'] is not None:
+            check(digest_value(v['domain'], v['tag'], v['normalised'], salt) == v['digest'], n + ': digest')
+    for m in d['make']:
+        with open(os.path.join(ROOT, 'examples', 'src', m['example'] + '.json'), encoding='utf-8') as f:
+            payload = json.load(f)
+        check(digest_record(payload, m['domain'], d['salt'], m['fields'], m['current']) == m['record'], 'digest make: ' + m['name'])
+    for r in d['records']:
+        n = 'digest record: ' + r['name']
+        status, rec = read_digest_records([''.join(x) for x in r['txt']])
+        check(status == r['status'], n + ': status %s, expected %s' % (status, r['status']))
+        if status == 'found':
+            got, current = check_digest(r['domain'], rec, r.get('values', {}), r.get('fileHash'))
+            if 'expect' in r:
+                check(got == r['expect'], n + ': results %r' % got)
+            check(current == r.get('current'), n + ': current')
+    return len(d['values']) + len(d['make']) + len(d['records'])
+
+
 def main():
     with open(os.path.join(HERE, 'vectors.json'), encoding='utf-8') as f:
         vectors = json.load(f)
@@ -446,7 +631,9 @@ def main():
                 check(doc.get('hash') in hashes, '%s/%s: no sample paper has the hash of %s' % (d, name, doc['type']))
             examples += 1
 
-    print('python: %d vectors, %d well-formedness cases, %d example files, %s' % (len(vectors['cases']), len(well_formed), examples, 'all reproduced' if not bad else '%d failures' % bad))
+    digests = check_digest_vectors(vectors['digest'], check)
+
+    print('python: %d vectors, %d well-formedness cases, %d example files, %d digest cases, %s' % (len(vectors['cases']), len(well_formed), examples, digests, 'all reproduced' if not bad else '%d failures' % bad))
     return 1 if bad else 0
 
 

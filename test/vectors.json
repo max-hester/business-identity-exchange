@@ -580,5 +580,668 @@
       },
       "signedMessageHex": "424958310a7b22616c67223a2245643235353139222c226174223a22323032362d31322d30355431303a30303a30305a222c22646f6d61696e223a22686172642e6578616d706c65222c2268617368223a2232333030333133383939393563323935323030363134626562666437323631376237336432323465386337353065353334636466366134363633613263623865222c226b6579223a224b61793634554738797643794c6871553030304c787a5965556d304c5f684c496c3553386b794b57626463222c226b6964223a2232346636656436616362666531303039227d"
     }
-  ]
+  ],
+  "digest": {
+    "about": "BIX DNS digest vectors (spec section 13). digest = first 8 hex digits of scrypt(N=2^15, r=8, p=1, dkLen=32) over \"BIX1D|domain|tag|normalised value\" with the 16 salt bytes. A value whose normalised is null cannot be checked. A record case gives the TXT records found at _bix-digest.<domain>, each as its list of character-strings, to be joined without a separator; status is found, invalid or none; expect lists the result of each value.",
+    "salt": "AAECAwQFBgcICQoLDA0ODw",
+    "saltHex": "000102030405060708090a0b0c0d0e0f",
+    "domain": "muster-gmbh.example",
+    "values": [
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "iban",
+        "input": "DE89370400440532013000",
+        "normalised": "DE89370400440532013000",
+        "digest": "4ce880a5"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "iban",
+        "input": "DE89 3704 0044 0532 0130 00",
+        "normalised": "DE89370400440532013000",
+        "digest": "4ce880a5"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "iban",
+        "input": "de89370400440532013000",
+        "normalised": "DE89370400440532013000",
+        "digest": "4ce880a5"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "iban",
+        "input": "DE02500105170137075030",
+        "normalised": "DE02500105170137075030",
+        "digest": "77e2a545"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "iban",
+        "input": "DE89370400440532013001",
+        "normalised": null
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "vat",
+        "input": "DE 123 456 789",
+        "normalised": "DE123456789",
+        "digest": "8c7974a8"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "vat",
+        "input": "DE123.456.789",
+        "normalised": "DE123456789",
+        "digest": "8c7974a8"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "vat",
+        "input": "123456789",
+        "normalised": null
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "tax",
+        "input": "30/123/45678",
+        "normalised": "3012345678",
+        "digest": "731511e3"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "bid",
+        "input": "DE123456789-00001",
+        "normalised": "DE12345678900001",
+        "digest": "f7175c97"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "reg",
+        "input": "HRB 123456 B",
+        "normalised": "HRB123456B",
+        "digest": "e8365fd7"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "peppol",
+        "input": "9930:DE123456789",
+        "normalised": "9930:de123456789",
+        "digest": "3a36c855"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "peppol",
+        "input": "iso6523-actorid-upis::9930:de123456789",
+        "normalised": "9930:de123456789",
+        "digest": "3a36c855"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "leitweg",
+        "input": "991-12345-67",
+        "normalised": "991-12345-67",
+        "digest": "69661735"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "leitweg",
+        "input": "04011000-1234512345-06",
+        "normalised": "04011000-1234512345-06",
+        "digest": "466a2401"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "cid",
+        "input": "DE98 ZZZ 09999999999",
+        "normalised": "DE98ZZZ09999999999",
+        "digest": "408e8caa"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "mail",
+        "input": "Rechnung@Muster-GmbH.example",
+        "normalised": "rechnung@muster-gmbh.example",
+        "digest": "c1ac643f"
+      },
+      {
+        "domain": "muster-gmbh.example",
+        "tag": "mail",
+        "input": "no-at-sign.example",
+        "normalised": null
+      },
+      {
+        "domain": "andere.example",
+        "tag": "iban",
+        "input": "DE89370400440532013000",
+        "normalised": "DE89370400440532013000",
+        "digest": "bb931dbd"
+      }
+    ],
+    "make": [
+      {
+        "name": "muster-gmbh, all fields, with f",
+        "example": "muster-gmbh",
+        "domain": "muster-gmbh.example",
+        "fields": [
+          "iban",
+          "vat",
+          "tax",
+          "bid",
+          "reg",
+          "peppol",
+          "leitweg",
+          "cid",
+          "mail"
+        ],
+        "current": true,
+        "record": "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; f=211df962142520ab; iban=4ce880a5,77e2a545; vat=8c7974a8; tax=731511e3; bid=f7175c97; reg=e8365fd7; peppol=3a36c855; cid=408e8caa; mail=c1ac643f,b281be4c"
+      },
+      {
+        "name": "muster-gmbh, iban only, no f",
+        "example": "muster-gmbh",
+        "domain": "muster-gmbh.example",
+        "fields": [
+          "iban"
+        ],
+        "current": false,
+        "record": "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a5,77e2a545"
+      },
+      {
+        "name": "mustermann-bau, default fields",
+        "example": "mustermann-bau",
+        "domain": "mustermann-bau.example",
+        "fields": [
+          "iban",
+          "vat",
+          "tax"
+        ],
+        "current": true,
+        "record": "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; f=306bd38e412c340b; iban=babb4857,35600cb7; vat=34d6b3bb; tax=01bf0dcb"
+      }
+    ],
+    "records": [
+      {
+        "name": "all values of the file match, two IBANs, file is current",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=spf1 -all"
+          ],
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; f=211df962142520ab; iban=4ce880a5,77e2a545; vat=8c7974a8; tax=731511e3; bid=f7175c97; reg=e8365fd7; peppol=3a36c855; cid=408e8caa; mail=c1ac643f,b281be4c"
+          ]
+        ],
+        "status": "found",
+        "values": {
+          "iban": [
+            "DE89370400440532013000",
+            "DE02500105170137075030"
+          ],
+          "vat": [
+            "DE123456789"
+          ],
+          "tax": [
+            "3012345678"
+          ],
+          "bid": [
+            "DE12345678900001"
+          ],
+          "reg": [
+            "HRB123456B"
+          ],
+          "peppol": [
+            "9930:de123456789"
+          ],
+          "cid": [
+            "DE98ZZZ09999999999"
+          ],
+          "mail": [
+            "rechnung@muster-gmbh.example",
+            "buchhaltung@muster-gmbh.example"
+          ]
+        },
+        "fileHash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+        "expect": [
+          {
+            "tag": "iban",
+            "value": "DE89370400440532013000",
+            "result": "match"
+          },
+          {
+            "tag": "iban",
+            "value": "DE02500105170137075030",
+            "result": "match"
+          },
+          {
+            "tag": "vat",
+            "value": "DE123456789",
+            "result": "match"
+          },
+          {
+            "tag": "tax",
+            "value": "3012345678",
+            "result": "match"
+          },
+          {
+            "tag": "bid",
+            "value": "DE12345678900001",
+            "result": "match"
+          },
+          {
+            "tag": "reg",
+            "value": "HRB123456B",
+            "result": "match"
+          },
+          {
+            "tag": "peppol",
+            "value": "9930:de123456789",
+            "result": "match"
+          },
+          {
+            "tag": "cid",
+            "value": "DE98ZZZ09999999999",
+            "result": "match"
+          },
+          {
+            "tag": "mail",
+            "value": "rechnung@muster-gmbh.example",
+            "result": "match"
+          },
+          {
+            "tag": "mail",
+            "value": "buchhaltung@muster-gmbh.example",
+            "result": "match"
+          }
+        ],
+        "current": true
+      },
+      {
+        "name": "a forged IBAN does not match; the file is not the current one",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; f=211df962142520ab; iban=4ce880a5,77e2a545; vat=8c7974a8; tax=731511e3; bid=f7175c97; reg=e8365fd7; peppol=3a36c855; cid=408e8caa; mail=c1ac643f,b281be4c"
+          ]
+        ],
+        "status": "found",
+        "values": {
+          "iban": [
+            "DE02120300000000202051"
+          ],
+          "vat": [
+            "DE123456789"
+          ],
+          "tax": [
+            "3012345678"
+          ],
+          "bid": [
+            "DE12345678900001"
+          ],
+          "reg": [
+            "HRB123456B"
+          ],
+          "peppol": [
+            "9930:de123456789"
+          ],
+          "cid": [
+            "DE98ZZZ09999999999"
+          ],
+          "mail": [
+            "rechnung@muster-gmbh.example",
+            "buchhaltung@muster-gmbh.example"
+          ]
+        },
+        "fileHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "expect": [
+          {
+            "tag": "iban",
+            "value": "DE02120300000000202051",
+            "result": "mismatch"
+          },
+          {
+            "tag": "vat",
+            "value": "DE123456789",
+            "result": "match"
+          },
+          {
+            "tag": "tax",
+            "value": "3012345678",
+            "result": "match"
+          },
+          {
+            "tag": "bid",
+            "value": "DE12345678900001",
+            "result": "match"
+          },
+          {
+            "tag": "reg",
+            "value": "HRB123456B",
+            "result": "match"
+          },
+          {
+            "tag": "peppol",
+            "value": "9930:de123456789",
+            "result": "match"
+          },
+          {
+            "tag": "cid",
+            "value": "DE98ZZZ09999999999",
+            "result": "match"
+          },
+          {
+            "tag": "mail",
+            "value": "rechnung@muster-gmbh.example",
+            "result": "match"
+          },
+          {
+            "tag": "mail",
+            "value": "buchhaltung@muster-gmbh.example",
+            "result": "match"
+          }
+        ],
+        "current": false
+      },
+      {
+        "name": "iban published, the rest not published",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a5,77e2a545"
+          ]
+        ],
+        "status": "found",
+        "values": {
+          "iban": [
+            "DE89370400440532013000",
+            "DE02500105170137075030"
+          ],
+          "vat": [
+            "DE123456789"
+          ],
+          "tax": [
+            "3012345678"
+          ],
+          "bid": [
+            "DE12345678900001"
+          ],
+          "reg": [
+            "HRB123456B"
+          ],
+          "peppol": [
+            "9930:de123456789"
+          ],
+          "cid": [
+            "DE98ZZZ09999999999"
+          ],
+          "mail": [
+            "rechnung@muster-gmbh.example",
+            "buchhaltung@muster-gmbh.example"
+          ]
+        },
+        "expect": [
+          {
+            "tag": "iban",
+            "value": "DE89370400440532013000",
+            "result": "match"
+          },
+          {
+            "tag": "iban",
+            "value": "DE02500105170137075030",
+            "result": "match"
+          },
+          {
+            "tag": "vat",
+            "value": "DE123456789",
+            "result": "not-published"
+          },
+          {
+            "tag": "tax",
+            "value": "3012345678",
+            "result": "not-published"
+          },
+          {
+            "tag": "bid",
+            "value": "DE12345678900001",
+            "result": "not-published"
+          },
+          {
+            "tag": "reg",
+            "value": "HRB123456B",
+            "result": "not-published"
+          },
+          {
+            "tag": "peppol",
+            "value": "9930:de123456789",
+            "result": "not-published"
+          },
+          {
+            "tag": "cid",
+            "value": "DE98ZZZ09999999999",
+            "result": "not-published"
+          },
+          {
+            "tag": "mail",
+            "value": "rechnung@muster-gmbh.example",
+            "result": "not-published"
+          },
+          {
+            "tag": "mail",
+            "value": "buchhaltung@muster-gmbh.example",
+            "result": "not-published"
+          }
+        ]
+      },
+      {
+        "name": "the record split into two strings and joined",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; f=211df962142520ab; iban=4ce880a5,77e2a545; vat=8c7974a8; tax=731",
+            "511e3; bid=f7175c97; reg=e8365fd7; peppol=3a36c855; cid=408e8caa; mail=c1ac643f,b281be4c"
+          ]
+        ],
+        "status": "found",
+        "values": {
+          "iban": [
+            "DE89370400440532013000"
+          ]
+        },
+        "expect": [
+          {
+            "tag": "iban",
+            "value": "DE89370400440532013000",
+            "result": "match"
+          }
+        ]
+      },
+      {
+        "name": "unknown tags are ignored; extra spaces and a final semicolon are allowed",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D;  zz=anything goes here ; x2=1;s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a5,77e2a545 ;"
+          ]
+        ],
+        "status": "found",
+        "values": {
+          "iban": [
+            "DE89370400440532013000"
+          ]
+        },
+        "expect": [
+          {
+            "tag": "iban",
+            "value": "DE89370400440532013000",
+            "result": "match"
+          }
+        ]
+      },
+      {
+        "name": "no record at all",
+        "domain": "muster-gmbh.example",
+        "txt": [],
+        "status": "none",
+        "values": {
+          "iban": [
+            "DE89370400440532013000"
+          ]
+        }
+      },
+      {
+        "name": "only records of other kinds",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=spf1 -all"
+          ],
+          [
+            "v=BIX1; k=ed25519; p=A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ],
+          [
+            "v=BIX1D2; s=x"
+          ]
+        ],
+        "status": "none",
+        "values": {
+          "iban": [
+            "DE89370400440532013000"
+          ]
+        }
+      },
+      {
+        "name": "two digest records",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a5,77e2a545"
+          ],
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; f=211df962142520ab; iban=4ce880a5,77e2a545; vat=8c7974a8; tax=731511e3; bid=f7175c97; reg=e8365fd7; peppol=3a36c855; cid=408e8caa; mail=c1ac643f,b281be4c"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "no salt",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; iban=4ce880a5,77e2a545"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "salt too short",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0O; iban=4ce880a5,77e2a545"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "salt not canonical base64url",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODx; iban=4ce880a5,77e2a545"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "upper-case hex digest",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=4CE880A5,77e2a545"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "digest of 7 hex digits",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a,77e2a545"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "a tag twice",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a5,77e2a545; iban=00000000"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "a digest twice in one tag",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a5,4ce880a5,77e2a545"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "f not 16 hex digits",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; f=211df962; iban=4ce880a5,77e2a545; vat=8c7974a8; tax=731511e3; bid=f7175c97; reg=e8365fd7; peppol=3a36c855; cid=408e8caa; mail=c1ac643f,b281be4c"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "a part without =",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a5,77e2a545; garbage"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "v=BIX1D not first: not a digest record, ignored",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a5,77e2a545; v=BIX1D"
+          ]
+        ],
+        "status": "none"
+      },
+      {
+        "name": "longer than 1000 bytes",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=4ce880a5,77e2a545; pad=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ]
+        ],
+        "status": "invalid"
+      },
+      {
+        "name": "21 IBAN digests",
+        "domain": "muster-gmbh.example",
+        "txt": [
+          [
+            "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; iban=00000000,00000001,00000002,00000003,00000004,00000005,00000006,00000007,00000008,00000009,0000000a,0000000b,0000000c,0000000d,0000000e,0000000f,00000010,00000011,00000012,00000013,00000014"
+          ]
+        ],
+        "status": "invalid"
+      }
+    ]
+  }
 }

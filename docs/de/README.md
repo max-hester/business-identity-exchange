@@ -1,6 +1,6 @@
 # BIX-Dokumentation
 
-Autor: Max Hester. Stand: Draft 1, 05.12.2026. Lizenz dieser Dokumentation: CC BY 4.0.
+Autor: Max Hester. Stand: Draft 1, 05.12.2026; DNS-Digest-Eintrag 12.12.2026. Lizenz dieser Dokumentation: CC BY 4.0.
 
 BIX (Business Identity Exchange) ist eine kleine Datei, die sagt, wer ein Unternehmen
 ist. Sie ist für die Menschen und Programme gedacht, die diesem Unternehmen Rechnungen
@@ -24,7 +24,7 @@ Diese Seite sagt Ihnen, was Sie in welcher Reihenfolge lesen. English:
 1. [Die Kurzübersicht](../../papers/BIX-onepager.de.md).
 2. [Leitfaden: eine Datei empfangen und prüfen](leitfaden-empfangen.md): öffnen, prüfen, die vier Ergebnisse, was bei geänderter Bankverbindung zu tun ist, was Sie weiter von Hand tun.
 3. [Das Whitepaper](../../papers/BIX-whitepaper.de.md): wie BIX neben der Empfängerüberprüfung der Banken, der E-Rechnung und den Identitätsstandards steht.
-4. [Die Spezifikation](../../spec/BIX-1.1.md), Abschnitte 3.10, 7, 8 und 11, wenn Sie die Regeln für Ihre Kreditorenbuchhaltung festlegen. Die Spezifikation ist englisch.
+4. [Die Spezifikation](../../spec/BIX-1.1.md), Abschnitte 3.10, 7, 8, 11 und 13 (der DNS-Digest-Eintrag), wenn Sie die Regeln für Ihre Kreditorenbuchhaltung festlegen. Die Spezifikation ist englisch.
 
 ### Sie entwickeln Software und setzen das Format um
 
@@ -179,6 +179,15 @@ Sie brauchen eine Domain, die Sie kontrollieren, und eines von beidem: einen Web
 der eine kleine Datei über HTTPS ausliefert (er braucht dafür sein gewöhnliches
 TLS-Zertifikat), oder das Recht, einen DNS-TXT-Eintrag zu setzen. Der
 Signaturschlüssel entsteht auf Ihrem eigenen Rechner.
+
+### Kann ein Partner meine IBAN ohne Schlüssel prüfen?
+
+Ja, wenn Sie einen DNS-Digest-Eintrag veröffentlichen (Spezifikation, Abschnitt 13;
+Leitfaden Senden, Abschnitt 8). Er enthält unter `_bix-digest.<Ihre Domain>` kurze
+Prüfwerte Ihrer IBANs und anderer Werte. Ein Partner prüft einen Wert dagegen, aus
+einer unsignierten Datei oder von einer einfachen PDF-Rechnung. Seine Software zeigt
+"Unsigned, IBAN confirmed by DNS of Ihre Domain", nie "gültig": Das DNS bestätigt den
+Wert, nicht, wer die Datei geschrieben hat.
 
 ### Wer kann die Datei lesen?
 

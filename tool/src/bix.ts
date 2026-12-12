@@ -1,13 +1,15 @@
 // BIX 1.1 -- Business Identity Exchange. The pure core of the reference implementation:
-// canonical form, hash, file name, schema check, signing, verification, version comparison and
-// the vCard export. No file access, no network and no platform crypto here, so the same file
-// runs in Node, in a browser and on a phone. Files, DNS and HTTPS live in cli.ts.
+// canonical form, hash, file name, schema check, signing, verification, version comparison, the
+// DNS digest record and the vCard export. No file access, no network and no platform crypto here, so
+// the same file runs in Node, in a browser and on a phone. Files, DNS and HTTPS live in cli.ts.
 //
 // The normative text is spec/BIX-1.1.md, which keeps every rule of spec/BIX-1.0.md. Where this
 // file and the spec disagree, the spec wins and this file has a bug.
 
 import { ed25519 } from '@noble/curves/ed25519.js'
+import { scrypt as nobleScrypt } from '@noble/hashes/scrypt.js'
 import { sha256 } from '@noble/hashes/sha2.js'
+import { randomBytes } from '@noble/hashes/utils.js'
 
 /** The highest version this tool reads and writes. */
 export const BIX_VERSION = '1.1'
@@ -839,6 +841,300 @@ export function readDnsRecords(records: string[]): PublishedKey[] {
 }
 
 // ---------------------------------------------------------------------------------------------
+// DNS digest record (spec 1.1 draft 2, section 13). A domain publishes at _bix-digest.<domain>
+// short scrypt digests of single values of its file, so a receiver can check one value, above all
+// an IBAN, against the domain without any key. The file format does not change.
+
+/** The field tags of a digest record, in the order a writer puts them. */
+export const DIGEST_TAGS = ['iban', 'vat', 'tax', 'bid', 'reg', 'peppol', 'leitweg', 'cid', 'mail'] as const
+export type DigestTag = (typeof DIGEST_TAGS)[number]
+/** What each tag stands for, as a reader shows it. */
+export const DIGEST_LABELS: Record<DigestTag, string> = {
+  iban: 'IBAN',
+  vat: 'VAT ID',
+  tax: 'tax number',
+  bid: 'business ID',
+  reg: 'register number',
+  peppol: 'Peppol ID',
+  leitweg: 'Leitweg-ID',
+  cid: 'creditor ID',
+  mail: 'invoice e-mail',
+}
+/** The scrypt cost of BIX1D. Fixed by the version tag; a change needs a new `v`. */
+export const DIGEST_SCRYPT = { N: 2 ** 15, r: 8, p: 1, dkLen: 32 } as const
+/** The most bytes a digest record may have, all its strings joined. */
+export const DIGEST_MAX_BYTES = 1000
+/** The most digests one tag may list. */
+export const DIGEST_MAX_VALUES = 20
+
+/** scrypt(password, salt) with the parameters of DIGEST_SCRYPT, 32 bytes out. */
+export type ScryptFn = (password: Uint8Array, salt: Uint8Array) => Uint8Array
+let scryptImpl: ScryptFn = (password, salt) => nobleScrypt(password, salt, { ...DIGEST_SCRYPT, maxmem: 64 * 1024 * 1024 })
+/**
+ * Use another scrypt, such as the platform's (node:crypto scryptSync is about a third faster than
+ * the pure one here). It must give the same bytes; the tests hold the two against each other.
+ */
+export function useScrypt(fn: ScryptFn): void {
+  scryptImpl = fn
+}
+
+const upperAscii = (s: string): string => s.replace(/[a-z]/g, (c) => c.toUpperCase())
+const lowerAscii = (s: string): string => s.replace(/[A-Z]/g, (c) => c.toLowerCase())
+const SPACES = /[ \t\r\n\u00a0]/g
+
+/**
+ * The normalised form of a value for a tag (spec section 13.3), or null if the value cannot be
+ * checked under that tag (wrong form, failed check digits). Values from a well-formed file always
+ * normalise; a value typed by a person or read off a PDF may not.
+ */
+export function normalizeDigestValue(tag: DigestTag, value: string): string | null {
+  const v = value.normalize('NFC')
+  const alnum = upperAscii(v).replace(/[^A-Z0-9]/g, '')
+  switch (tag) {
+    case 'iban':
+      return ibanValid(alnum) ? alnum : null
+    case 'vat': {
+      const x = upperAscii(v).replace(/[^A-Z0-9+*]/g, '')
+      return /^[A-Z]{2}[A-Z0-9+*]{2,12}$/.test(x) ? x : null
+    }
+    case 'tax':
+    case 'bid':
+    case 'reg':
+      return alnum.length ? alnum : null
+    case 'cid':
+      return /^[A-Z]{2}[0-9]{2}[A-Z0-9]{3}[A-Z0-9]{1,28}$/.test(alnum) ? alnum : null
+    case 'peppol': {
+      const x = lowerAscii(v.replace(SPACES, '')).replace(/^iso6523-actorid-upis::/, '')
+      return /^[0-9]{4}:[^\s]+$/.test(x) ? x : null
+    }
+    case 'leitweg': {
+      const x = upperAscii(v.replace(SPACES, ''))
+      return /^[0-9]{2,12}(-[A-Z0-9]{1,30})?-[0-9]{2}$/.test(x) ? x : null
+    }
+    case 'mail': {
+      const x = lowerAscii(v.trim())
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) ? x : null
+    }
+  }
+}
+
+/** A domain as the digest binds it: ASCII lower case, no final dot, an international name in its xn-- form. Throws on anything else. */
+export function normalizeDomain(domain: string): string {
+  const d = lowerAscii(domain.trim()).replace(/\.$/, '')
+  if (!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/.test(d) || d.length > 253) throw new Error(`${domain} is not a domain name in ASCII (xn--) form`)
+  return d
+}
+
+/**
+ * The digest of one value: the first 8 hex digits of scrypt over
+ * "BIX1D|<domain>|<tag>|<normalised value>" with the 16 salt bytes. `value` must be normalised.
+ */
+export function digestValue(domain: string, tag: DigestTag, value: string, salt: Uint8Array): string {
+  if (salt.length !== 16) throw new Error('the salt is 16 bytes')
+  return hex(scryptImpl(utf8.encode(`BIX1D|${normalizeDomain(domain)}|${tag}|${value}`), salt)).slice(0, 8)
+}
+
+/** The values of a payload that a digest record can confirm, normalised, per tag. Tags with no value are left out. */
+export function digestValuesOf(p: BixPayload): Partial<Record<DigestTag, string[]>> {
+  const e = p.entity
+  const r = p.einvoice?.receive
+  const raw: Record<DigestTag, (string | undefined)[]> = {
+    iban: (p.payment?.accounts ?? []).map((a) => a.iban),
+    vat: [e.vatId],
+    tax: [e.taxNumber],
+    bid: [e.businessId],
+    reg: [e.register?.number],
+    peppol: [r?.peppolId],
+    leitweg: [r?.leitwegId],
+    cid: [p.payment?.creditorId],
+    mail: [r?.email, ...(p.contacts ?? []).filter((c) => c.role === 'invoicing').flatMap((c) => [c.email, ...(c.emails ?? []).map((x) => x.value)])],
+  }
+  const out: Partial<Record<DigestTag, string[]>> = {}
+  for (const tag of DIGEST_TAGS) {
+    const vals = [...new Set(raw[tag].filter((x): x is string => typeof x === 'string').map((x) => normalizeDigestValue(tag, x)).filter((x): x is string => x !== null))]
+    if (vals.length) out[tag] = vals
+  }
+  return out
+}
+
+/** A new random salt for a digest record: 16 bytes, base64url (22 characters). */
+export function newDigestSalt(): string {
+  return b64u(randomBytes(16))
+}
+
+/** The 16 bytes of a salt text, or an error if it is not 22 characters of canonical base64url. */
+function saltBytes(s: string): Uint8Array {
+  if (!/^[A-Za-z0-9_-]{22}$/.test(s)) throw new Error('the salt s must be 22 characters of base64url (16 bytes)')
+  const b = unb64u(s)
+  if (b64u(b) !== s) throw new Error('the salt s is not in canonical base64url')
+  return b
+}
+
+/**
+ * The TXT value to publish at _bix-digest.<domain> for this payload: `v`, `s`, then `f` (the
+ * first 16 hex digits of the content hash) unless `current` is false, then each chosen tag that
+ * has a value in the payload.
+ */
+export function digestRecord(p: BixPayload, opts: { domain: string; salt: string; fields: readonly DigestTag[]; current?: boolean }): string {
+  const salt = saltBytes(opts.salt)
+  const values = digestValuesOf(p)
+  const parts = ['v=BIX1D', `s=${opts.salt}`]
+  if (opts.current !== false) parts.push(`f=${payloadHash(p).slice(0, 16)}`)
+  for (const tag of DIGEST_TAGS) {
+    if (!opts.fields.includes(tag) || !values[tag]) continue
+    if (values[tag]!.length > DIGEST_MAX_VALUES) throw new Error(`${tag} has more than ${DIGEST_MAX_VALUES} values`)
+    parts.push(`${tag}=${values[tag]!.map((v) => digestValue(opts.domain, tag, v, salt)).join(',')}`)
+  }
+  const out = parts.join('; ')
+  if (utf8.encode(out).length > DIGEST_MAX_BYTES) throw new Error(`the record is longer than ${DIGEST_MAX_BYTES} bytes`)
+  return out
+}
+
+/** A TXT value as DNS character-strings of at most 255 bytes each, quoted for a zone file. */
+export function txtStrings(value: string): string {
+  const out: string[] = []
+  let cur = ''
+  for (const ch of value) {
+    if (utf8.encode(cur + ch).length > 255) {
+      out.push(cur)
+      cur = ''
+    }
+    cur += ch
+  }
+  out.push(cur)
+  return out.map((s) => `"${s.replace(/["\\]/g, (c) => `\\${c}`)}"`).join(' ')
+}
+
+export interface DigestRecord {
+  /** The salt, base64url, as published. */
+  salt: string
+  /** The first 16 hex digits of the content hash of the current file, if published. */
+  current?: string
+  /** The published digests per tag. A tag that is not here is not published. */
+  digests: Partial<Record<DigestTag, string[]>>
+}
+
+/** A digest record read from its TXT value, or the reason it is malformed. Call only for a value that starts with v=BIX1D. */
+export function parseDigestRecord(txt: string): { record: DigestRecord } | { problem: string } {
+  if (utf8.encode(txt).length > DIGEST_MAX_BYTES) return { problem: `longer than ${DIGEST_MAX_BYTES} bytes` }
+  const tags = new Map<string, string>()
+  for (const part of txt.split(';')) {
+    const t = part.trim()
+    if (!t) continue
+    const m = /^([a-z][a-z0-9]*)[ \t]*=[ \t]*(.*)$/.exec(t)
+    if (!m) return { problem: `"${t}" is not a tag=value pair` }
+    if (tags.has(m[1])) return { problem: `the tag ${m[1]} appears twice` }
+    tags.set(m[1], m[2])
+  }
+  if ([...tags.keys()][0] !== 'v' || tags.get('v') !== 'BIX1D') return { problem: 'does not start with v=BIX1D' }
+  const s = tags.get('s')
+  if (s === undefined) return { problem: 'has no salt s' }
+  try {
+    saltBytes(s)
+  } catch (e) {
+    return { problem: (e as Error).message }
+  }
+  const record: DigestRecord = { salt: s, digests: {} }
+  const f = tags.get('f')
+  if (f !== undefined) {
+    if (!/^[0-9a-f]{16}$/.test(f)) return { problem: 'f must be 16 lower-case hex digits' }
+    record.current = f
+  }
+  for (const tag of DIGEST_TAGS) {
+    const v = tags.get(tag)
+    if (v === undefined) continue
+    const list = v.split(',').map((x) => x.trim())
+    if (!list.every((x) => /^[0-9a-f]{8}$/.test(x))) return { problem: `${tag} must be a comma list of 8 lower-case hex digits each` }
+    if (list.length > DIGEST_MAX_VALUES) return { problem: `${tag} lists more than ${DIGEST_MAX_VALUES} digests` }
+    if (new Set(list).size !== list.length) return { problem: `${tag} lists a digest twice` }
+    record.digests[tag] = list
+  }
+  return { record }
+}
+
+/** True for a TXT value that claims to be a digest record: its first tag is v=BIX1D. */
+const isDigestTxt = (txt: string): boolean => /^v[ \t]*=[ \t]*BIX1D[ \t]*(;|$)/.test(txt.trim())
+
+export type DigestLookup =
+  | { status: 'found'; record: DigestRecord }
+  | { status: 'invalid'; problem: string }
+  | { status: 'none' }
+  | { status: 'not-available'; problem: string }
+
+/**
+ * The digest record among the TXT values of _bix-digest.<domain> (each value with its strings
+ * joined). Values that do not start with v=BIX1D are ignored; two that do make the answer invalid.
+ */
+export function readDigestRecords(txts: string[]): DigestLookup {
+  const ours = txts.filter(isDigestTxt)
+  if (!ours.length) return { status: 'none' }
+  if (ours.length > 1) return { status: 'invalid', problem: 'there is more than one v=BIX1D record' }
+  const r = parseDigestRecord(ours[0].trim())
+  return 'record' in r ? { status: 'found', record: r.record } : { status: 'invalid', problem: r.problem }
+}
+
+export type DigestResult = 'match' | 'mismatch' | 'not-published'
+
+export interface DigestCheck {
+  domain: string
+  status: DigestLookup['status']
+  problem?: string
+  /** One entry per value checked. Empty unless status is found. */
+  values: { tag: DigestTag; value: string; result: DigestResult }[]
+  /** Set when the record has f and a file was checked: true if f is the start of the file's hash. */
+  current?: boolean
+}
+
+/**
+ * Check values against a looked-up digest record. `values` are normalised (digestValuesOf, or
+ * normalizeDigestValue for one typed value). `fileHash` is the content hash of the file in hand,
+ * if there is one.
+ */
+export function checkDigest(domain: string, lookup: DigestLookup, values: Partial<Record<DigestTag, string[]>>, fileHash?: string): DigestCheck {
+  const d = normalizeDomain(domain)
+  if (lookup.status !== 'found') return { domain: d, status: lookup.status, ...('problem' in lookup ? { problem: lookup.problem } : {}), values: [] }
+  const rec = lookup.record
+  const salt = saltBytes(rec.salt)
+  const out: DigestCheck = { domain: d, status: 'found', values: [] }
+  for (const tag of DIGEST_TAGS)
+    for (const value of values[tag] ?? []) {
+      const published = rec.digests[tag]
+      const result: DigestResult = !published ? 'not-published' : published.includes(digestValue(d, tag, value, salt)) ? 'match' : 'mismatch'
+      out.values.push({ tag, value, result })
+    }
+  if (rec.current && fileHash) out.current = fileHash.startsWith(rec.current)
+  return out
+}
+
+/** The warnings of a digest check (spec sections 7.1 and 13.6). */
+export function digestWarnings(c: DigestCheck): Warning[] {
+  const out: Warning[] = []
+  const at = `_bix-digest.${c.domain}`
+  if (c.status === 'invalid') out.push({ code: 'digest-record-invalid', text: `The DNS digest record at ${at} is malformed (${c.problem}). Nothing was checked against it.` })
+  const ibans = c.values.filter((v) => v.tag === 'iban' && v.result === 'mismatch')
+  if (ibans.length) out.push({ code: 'iban-not-in-dns', text: `The IBAN${ibans.length > 1 ? 's' : ''} ${ibans.map((v) => v.value).join(', ')} ${ibans.length > 1 ? 'are' : 'is'} not among the accounts ${c.domain} publishes in DNS. Confirm by phone, on a number you already know, before you pay.` })
+  const others = c.values.filter((v) => v.tag !== 'iban' && v.result === 'mismatch')
+  if (others.length) out.push({ code: 'value-not-in-dns', text: `${others.map((v) => `The ${DIGEST_LABELS[v.tag]} ${v.value}`).join('; ')} ${others.length > 1 ? 'are' : 'is'} not what ${c.domain} publishes in DNS.` })
+  if (c.current === false) out.push({ code: 'file-not-current', text: `The DNS digest record of ${c.domain} names another file as current. Ask for the current file.` })
+  return out
+}
+
+/**
+ * What a reader may say about a digest check, beside the result of section 7: "IBAN and VAT ID
+ * confirmed by DNS of muster-gmbh.example". Null when there is nothing to say: no record, a
+ * malformed record, any value that does not match, or no tag whose values all match. Never says
+ * "valid" or "verified".
+ */
+export function digestSummary(c: DigestCheck): string | null {
+  if (c.status !== 'found' || c.values.some((v) => v.result === 'mismatch')) return null
+  const tags = DIGEST_TAGS.filter((t) => c.values.some((v) => v.tag === t) && c.values.filter((v) => v.tag === t).every((v) => v.result === 'match'))
+  if (!tags.length) return null
+  const names = tags.map((t) => DIGEST_LABELS[t])
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `${list} confirmed by DNS of ${c.domain}`
+}
+
+// ---------------------------------------------------------------------------------------------
 // Verification
 
 export type BixResult = 'confirmed' | 'unknown' | 'unsigned' | 'invalid'
@@ -865,6 +1161,10 @@ export interface Warning {
     | 'older-revision'
     | 'same-revision'
     | 'other-company'
+    | 'iban-not-in-dns'
+    | 'value-not-in-dns'
+    | 'file-not-current'
+    | 'digest-record-invalid'
   text: string
 }
 
@@ -945,12 +1245,19 @@ export interface BixHeld {
   signers: string[]
   /** 1.1: the document-signing keys of entity.powers. Left out when there are none. */
   documentKeys?: string[]
+  /**
+   * Draft 2: a domain the receiver knows as the partner's, whose DNS digest record may vouch for a
+   * later IBAN change (section 8). Set it only from the receiver's own knowledge, never from an
+   * unsigned file. The signing domains in `signers` count without it.
+   */
+  digestDomain?: string
 }
 
-/** The record to keep of a file. */
-export function heldOf(file: BixFile): BixHeld {
+/** The record to keep of a file. `digestDomain`: see BixHeld. */
+export function heldOf(file: BixFile, opts: { digestDomain?: string } = {}): BixHeld {
   const p = file.payload
   return {
+    ...(opts.digestDomain ? { digestDomain: normalizeDomain(opts.digestDomain) } : {}),
     hash: payloadHash(p),
     revision: p.meta.revision,
     name: p.entity.name,
@@ -968,7 +1275,7 @@ export function heldOf(file: BixFile): BixHeld {
  * the new file must be signed by a key that also signed the held one, or be confirmed by the
  * same domain. A `supersedes` link alone proves nothing, because anyone can copy a hash.
  */
-export function compare(held: BixHeld, incoming: BixFile, incomingVerdict: Verdict): Warning[] {
+export function compare(held: BixHeld, incoming: BixFile, incomingVerdict: Verdict, digest?: DigestCheck): Warning[] {
   const out: Warning[] = []
   const b = incoming.payload
   const hash = payloadHash(b)
@@ -983,7 +1290,18 @@ export function compare(held: BixHeld, incoming: BixFile, incomingVerdict: Verdi
   const continuity = incomingVerdict.result !== 'invalid' && (sameKey || sameDomainConfirmed)
 
   const changed = canonical(held.ibans) !== canonical(ibansOf(b))
-  if (changed && !continuity && !(confirmedNow && !heldDomains.size)) out.push({ code: 'iban-changed-unproven', text: 'The bank details differ from the file you hold, and the new file is not signed by the same sender. Confirm the change by phone, on a number you already know, before you pay.' })
+  // Draft 2: every IBAN of the new file is in the digest record of a domain of the held file.
+  // That is continuity for the IBANs only, never for signer or document keys.
+  const newIbans = ibansOf(b)
+  const ibansInDns =
+    !!digest &&
+    digest.status === 'found' &&
+    incomingVerdict.result !== 'invalid' &&
+    (heldDomains.has(digest.domain) || held.digestDomain === digest.domain) &&
+    newIbans.length > 0 &&
+    newIbans.every((i) => digest.values.some((v) => v.tag === 'iban' && v.value === i && v.result === 'match'))
+  if (changed && !continuity && ibansInDns) out.push({ code: 'iban-changed', text: `The bank details differ from the file you hold. The new file is not signed by the same sender, but every new account is in the DNS digest record of ${digest!.domain}, a domain of the file you hold.` })
+  else if (changed && !continuity && !(confirmedNow && !heldDomains.size)) out.push({ code: 'iban-changed-unproven', text: 'The bank details differ from the file you hold, and the new file is not signed by the same sender. Confirm the change by phone, on a number you already know, before you pay.' })
   else if (changed) out.push({ code: 'iban-changed', text: 'The bank details differ from the file you hold. The new file comes from the same signer.' })
   const added = documentKeysOf(b).filter((k) => !(held.documentKeys ?? []).includes(k))
   if (added.length && !continuity && !(confirmedNow && !heldDomains.size)) out.push({ code: 'document-keys-changed-unproven', text: 'The new file lists document-signing keys that the file you hold does not, and it is not signed by the same sender. Accept no document signed with these keys until the change is confirmed on a way you already know.' })

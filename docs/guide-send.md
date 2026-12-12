@@ -1,6 +1,6 @@
 # Guide: hand out your own file
 
-Author: Max Hester. Status: Draft 1, 05.12.2026; BIX 1.1 parts 12.12.2026.
+Author: Max Hester. Status: Draft 1, 05.12.2026; BIX 1.1 parts and DNS digest record 12.12.2026.
 
 This guide is for a firm that wants to give its partners a BIX file: make it, sign it,
 publish the key, send it, and later change the key or the bank account.
@@ -298,7 +298,81 @@ What this does and does not do:
 - A careful payer will still call you on a number already known. Answer that call. The signed file does not replace it for large sums.
 - No bank has confirmed the new account. The payer's bank may still run a Verification of Payee on the name.
 
-## 8. What your file does not prove
+## 8. Publish a DNS digest record (optional)
+
+A DNS digest record lets a partner check single values, above all your IBAN, against
+your domain: in an unsigned file, or read off a plain PDF invoice that carries no BIX
+file at all. You need no key for it, only the right to set a TXT record. The record
+holds short digests, not the values (specification, section 13).
+
+Make the record from your file:
+
+```
+$ bix digest Muster-GmbH-211df962.bix --new-salt
+_bix-digest.muster-gmbh.example. IN TXT "v=BIX1D; s=HhDE9vDSLkgvSOTcRSkGiw; f=211df962142520ab; iban=0ea90e19,9f31e3e6; vat=75a408b2; tax=54b69177"
+A new salt. Keep it (s=...) if you want to update the record later with --salt; a new salt is allowed any time.
+```
+
+Your salt and digests will differ; the salt is random. It takes about a second: each
+digest is made slow on purpose.
+
+- `s` is the salt. It is public. Note it if you want to update the record later with `--salt`.
+- `f` is the start of the hash of your current file. With it, a partner sees whether the file in hand is your current one. Leave it out with `--no-current` if you will not update the record with every new file.
+- By default the record holds `iban`, `vat` and `tax`. Choose others with `--fields`, such as `--fields iban,vat,peppol,mail`, or `--fields all`. The tags are `iban`, `vat`, `tax`, `bid` (business ID), `reg` (register number), `peppol`, `leitweg`, `cid` (SEPA creditor ID) and `mail` (your invoicing mailboxes).
+- The domain is `trust.domain` of your file; give another with `--domain`.
+
+**Privacy.** The salt is public, so anyone can test guesses against the record. Your
+business IBAN, VAT ID and tax number are printed on every invoice you send, so the
+record tells little new. A private account is different: if you are a sole trader and
+invoice from a private account, leave `iban` out (`--fields vat,tax`). The tool warns
+when a file has no register entry. Put only role mailboxes (`rechnung@...`) under
+`mail`.
+
+### Set it in your DNS panel
+
+Make one TXT record. Most panels want three things:
+
+| Field | What to enter |
+|---|---|
+| Type | `TXT` |
+| Name, Host or Subdomain | `_bix-digest` (the panel adds your domain; if it shows the full name, `_bix-digest.muster-gmbh.example`) |
+| Value, Content or Text | The text between the quotes: `v=BIX1D; s=...; f=...; iban=...; vat=...; tax=...` |
+| TTL | `3600` (one hour), or the panel's default |
+
+Notes for common panels:
+
+- **Cloudflare:** DNS, Records, Add record. Type TXT, Name `_bix-digest`, Content the text without quotes. Long values are split for you.
+- **IONOS, Strato, All-Inkl, Hetzner and most hosting panels:** a new TXT record with host or prefix `_bix-digest` and the value without quotes.
+- **AWS Route 53:** Record name `_bix-digest`, type TXT, value with the quotes, exactly as the tool prints it. A value over 255 characters must stay split into the quoted parts the tool prints.
+- **A zone file (BIND, Knot, NSD):** paste the tool's line as it is.
+
+Then check it from outside, as a partner would:
+
+```
+$ bix digest-check muster-gmbh.example --iban "DE89 3704 0044 0532 0130 00"
+MATCH -- IBAN confirmed by DNS of muster-gmbh.example
+  dns       IBAN DE89370400440532013000: match
+  This says only that whoever controls the DNS of muster-gmbh.example publishes these values. Make sure muster-gmbh.example is your partner's domain.
+```
+
+(`dig TXT _bix-digest.muster-gmbh.example` shows the raw record.) There must be one
+record with `v=BIX1D` at that name, not two.
+
+### Keep it current
+
+- **New account:** publish the new record first (both accounts, while both are in use), wait an hour (the TTL), then send the new file. A partner who gets the file before the record sees `iban-not-in-dns` and will call you.
+- **New file with `f`:** run `bix digest` with `--salt` and your salt, and replace the record.
+- **Every account you ask to be paid to belongs in it.** An account left out is reported as not in DNS.
+- **New salt:** allowed at any time with `--new-salt`; replace the whole record.
+- If you cannot keep the record current, remove it. A wrong record stops genuine payments.
+- Sign your DNS zone with DNSSEC if your provider offers it (many do with one switch). Without it, a record can be forged on a hostile network.
+
+What the record does not do: it does not sign your file, and it does not tell a partner
+who wrote the rest of an unsigned file. A partner's software shows "Unsigned, IBAN
+confirmed by DNS of muster-gmbh.example", never "valid". Whoever takes over your DNS
+can change the record as he can change your keys.
+
+## 9. What your file does not prove
 
 Say this to your partners rather than let them assume more:
 

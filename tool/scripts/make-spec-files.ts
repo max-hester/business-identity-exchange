@@ -3,7 +3,8 @@
 //   spec/bix-1.1.schema.json   from BIX_SCHEMA_1_1
 //   examples/**                from examples/src/*.json, signed with the public test keys
 //   examples/documents/*.pdf   invented sample papers whose hashes the construction example lists
-//   test/vectors.json          the test vectors a second implementation must reproduce
+//   test/vectors.json          the test vectors a second implementation must reproduce, with the
+//                              DNS digest values, records and checks (spec section 13) under digest
 //   test/well-formed.json      files a reader must accept or refuse (tool/scripts/well-formed-cases.ts)
 //
 // The keys here are test keys. Their seeds are printed in test/vectors.json. Never trust a
@@ -12,7 +13,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BIX_SCHEMA_1_0, BIX_SCHEMA_1_1, b64u, canonical, fileName, hex, keysFile, newKey, payloadHash, serialize, sign, signedMessage, unb64u, validate, versionFor, type BixFile, type BixPayload } from '../src/bix.ts'
+import { BIX_SCHEMA_1_0, BIX_SCHEMA_1_1, DIGEST_TAGS, b64u, canonical, checkDigest, digestRecord, digestValue, digestValuesOf, fileName, hex, keysFile, newKey, normalizeDigestValue, payloadHash, readDigestRecords, serialize, sign, signedMessage, unb64u, validate, versionFor, type BixFile, type BixPayload, type DigestTag } from '../src/bix.ts'
 import { wellFormedCases } from './well-formed-cases.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -110,6 +111,88 @@ const hard: BixPayload = {
   cases.push({ name: 'hard-strings', payload: hard, canonical: canonical(hard), hash: payloadHash(hard), fileName: fileName(hard), signature: s, signedMessageHex: hex(signedMessage(payloadHash(hard), s)) })
 }
 
+// The DNS digest vectors: a fixed salt, single values in the forms people write them, records
+// made from the examples, and records a reader must read, refuse or ignore.
+function digestVectors(): unknown {
+  const salt = b64u(seed(0).slice(0, 16))
+  const domain = 'muster-gmbh.example'
+  const inputs: [DigestTag, string][] = [
+    ['iban', 'DE89370400440532013000'],
+    ['iban', 'DE89 3704 0044 0532 0130 00'],
+    ['iban', 'de89370400440532013000'],
+    ['iban', 'DE02500105170137075030'],
+    ['iban', 'DE89370400440532013001'],
+    ['vat', 'DE 123 456 789'],
+    ['vat', 'DE123.456.789'],
+    ['vat', '123456789'],
+    ['tax', '30/123/45678'],
+    ['bid', 'DE123456789-00001'],
+    ['reg', 'HRB 123456 B'],
+    ['peppol', '9930:DE123456789'],
+    ['peppol', 'iso6523-actorid-upis::9930:de123456789'],
+    ['leitweg', '991-12345-67'],
+    ['leitweg', '04011000-1234512345-06'],
+    ['cid', 'DE98 ZZZ 09999999999'],
+    ['mail', 'Rechnung@Muster-GmbH.example'],
+    ['mail', 'no-at-sign.example'],
+  ]
+  const values = inputs.map(([tag, input]) => {
+    const normalised = normalizeDigestValue(tag, input)
+    return { tag, input, normalised, ...(normalised === null ? {} : { digest: digestValue(domain, tag, normalised, seed(0).slice(0, 16)) }) }
+  })
+  // The same value under another domain or tag gives another digest.
+  values.push({ tag: 'iban', input: 'DE89370400440532013000', normalised: 'DE89370400440532013000', digest: digestValue('andere.example', 'iban', 'DE89370400440532013000', seed(0).slice(0, 16)), domain: 'andere.example' } as any)
+
+  const gmbh = JSON.parse(readFileSync(join(root, 'examples/src/muster-gmbh.json'), 'utf8')) as BixPayload
+  const bau = JSON.parse(readFileSync(join(root, 'examples/src/mustermann-bau.json'), 'utf8')) as BixPayload
+  const make = [
+    { name: 'muster-gmbh, all fields, with f', example: 'muster-gmbh', domain, fields: [...DIGEST_TAGS], current: true, record: digestRecord(gmbh, { domain, salt, fields: DIGEST_TAGS, current: true }) },
+    { name: 'muster-gmbh, iban only, no f', example: 'muster-gmbh', domain, fields: ['iban'], current: false, record: digestRecord(gmbh, { domain, salt, fields: ['iban'], current: false }) },
+    { name: 'mustermann-bau, default fields', example: 'mustermann-bau', domain: 'mustermann-bau.example', fields: ['iban', 'vat', 'tax'], current: true, record: digestRecord(bau, { domain: 'mustermann-bau.example', salt, fields: ['iban', 'vat', 'tax'], current: true }) },
+  ]
+  const full = make[0].record
+  const ibanOnly = make[1].record
+  const gmbhValues = digestValuesOf(gmbh)
+  const forged = { ...gmbhValues, iban: ['DE02120300000000202051'] }
+  const records: { name: string; domain: string; txt: string[][]; status: string; values?: Partial<Record<DigestTag, string[]>>; fileHash?: string; expect?: unknown; current?: boolean }[] = []
+  // Each TXT record is a list of DNS character-strings, which a reader joins without a separator.
+  const add = (name: string, raw: (string | string[])[], vals?: Partial<Record<DigestTag, string[]>>, fileHash?: string): void => {
+    const txt = raw.map((r) => (Array.isArray(r) ? r : [r]))
+    const lookup = readDigestRecords(txt.map((r) => r.join('')))
+    const c = checkDigest(domain, lookup, vals ?? {}, fileHash)
+    records.push({ name, domain, txt, status: lookup.status, ...(vals ? { values: vals } : {}), ...(fileHash ? { fileHash } : {}), ...(lookup.status === 'found' && vals ? { expect: c.values } : {}), ...(c.current !== undefined ? { current: c.current } : {}) })
+  }
+  add('all values of the file match, two IBANs, file is current', ['v=spf1 -all', full], gmbhValues, payloadHash(gmbh))
+  add('a forged IBAN does not match; the file is not the current one', [full], forged, '0'.repeat(64))
+  add('iban published, the rest not published', [ibanOnly], gmbhValues)
+  add('the record split into two strings and joined', [[full.slice(0, 100), full.slice(100)]], { iban: ['DE89370400440532013000'] })
+  add('unknown tags are ignored; extra spaces and a final semicolon are allowed', [ibanOnly.replace('v=BIX1D; ', 'v=BIX1D;  zz=anything goes here ; x2=1;').replace(/$/, ' ;')], { iban: ['DE89370400440532013000'] })
+  add('no record at all', [], { iban: ['DE89370400440532013000'] })
+  add('only records of other kinds', ['v=spf1 -all', 'v=BIX1; k=ed25519; p=A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg', 'v=BIX1D2; s=x'], { iban: ['DE89370400440532013000'] })
+  add('two digest records', [ibanOnly, full])
+  add('no salt', [ibanOnly.replace(/s=[^;]+; /, '')])
+  add('salt too short', [ibanOnly.replace(/s=[^;]+;/, 's=AAECAwQFBgcICQoLDA0O;')])
+  add('salt not canonical base64url', [ibanOnly.replace(/s=[^;]+;/, 's=AAECAwQFBgcICQoLDA0ODx;')])
+  add('upper-case hex digest', [ibanOnly.replace(/iban=([0-9a-f]+)/, (_, x: string) => `iban=${x.toUpperCase()}`)])
+  add('digest of 7 hex digits', [ibanOnly.replace(/iban=([0-9a-f]{8})/, (_, x: string) => `iban=${x.slice(0, 7)}`)])
+  add('a tag twice', [ibanOnly + '; iban=00000000'])
+  add('a digest twice in one tag', [ibanOnly.replace(/iban=([0-9a-f]{8})/, (_, x: string) => `iban=${x},${x}`)])
+  add('f not 16 hex digits', [full.replace(/f=[0-9a-f]+/, 'f=211df962')])
+  add('a part without =', [ibanOnly + '; garbage'])
+  add('v=BIX1D not first: not a digest record, ignored', [ibanOnly.replace('v=BIX1D; ', '') + '; v=BIX1D'])
+  add('longer than 1000 bytes', [ibanOnly + '; pad=' + 'x'.repeat(1000)])
+  add('21 IBAN digests', [`v=BIX1D; s=${salt}; iban=${Array.from({ length: 21 }, (_, i) => i.toString(16).padStart(8, '0')).join(',')}`])
+  return {
+    about: 'BIX DNS digest vectors (spec section 13). digest = first 8 hex digits of scrypt(N=2^15, r=8, p=1, dkLen=32) over "BIX1D|domain|tag|normalised value" with the 16 salt bytes. A value whose normalised is null cannot be checked. A record case gives the TXT records found at _bix-digest.<domain>, each as its list of character-strings, to be joined without a separator; status is found, invalid or none; expect lists the result of each value.',
+    salt,
+    saltHex: hex(seed(0).slice(0, 16)),
+    domain,
+    values: values.map((v: any) => ({ domain: v.domain ?? domain, ...v })),
+    make,
+    records,
+  }
+}
+
 put(
   'test/vectors.json',
   json({
@@ -120,6 +203,7 @@ put(
       { seedHex: hex(unb64u(DOCUMENT_KEY.private)), public: DOCUMENT_KEY.public, kid: DOCUMENT_KEY.kid, use: 'document signing in entity.powers of the construction example' },
     ],
     cases,
+    digest: digestVectors(),
   }),
 )
 

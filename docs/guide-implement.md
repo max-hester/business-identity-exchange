@@ -1,6 +1,6 @@
 # Guide: implement BIX
 
-Author: Max Hester. Status: Draft 1, 05.12.2026; BIX 1.1 parts 12.12.2026.
+Author: Max Hester. Status: Draft 1, 05.12.2026; BIX 1.1 parts and DNS digest record 12.12.2026.
 
 This guide is for a developer who writes a BIX reader or writer. It is in English
 only. It does not replace [the specification](../spec/BIX-1.1.md); where the two
@@ -214,7 +214,68 @@ VALID, KEY UNKNOWN
   WARNING   The bank details differ from the file you hold, and the new file is not signed by the same sender. Confirm the change by phone, on a number you already know, before you pay.
 ```
 
-## 7. Writing files
+## 7. The DNS digest record (section 13)
+
+Optional for a reader, and the file format does not change. A domain publishes at
+`_bix-digest.<domain>` one TXT record such as
+
+```
+v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; f=211df962142520ab; iban=4ce880a5,77e2a545; vat=8c7974a8; tax=731511e3
+```
+
+**Parse** (13.2). Join the strings of each TXT value without a separator. Keep only
+values whose first tag is `v=BIX1D`; ignore the others (SPF and the like). More than
+one left: invalid. Split on `;`, trim spaces and tabs, skip empty parts; each part is
+`name=value` with a name of lower-case letters and digits; no name twice; at most 1,000
+bytes in all. `s` is required: 22 characters of canonical base64url, 16 bytes. `f` is
+16 lower-case hex digits. Each field tag (`iban vat tax bid reg peppol leitweg cid mail`)
+is a comma list of 1 to 20 digests of 8 lower-case hex digits, none twice. Anything
+else wrong: invalid. Unknown tags: ignore.
+
+**Normalise** (13.3). Change ASCII letters only, never with a locale-aware upper or
+lower case function on the whole string, because those differ between languages for a
+few characters. IBAN, tax, bid, reg and cid keep `A-Z 0-9`; VAT keeps `A-Z 0-9 + *`;
+Peppol drops white space, goes to lower case and drops a leading
+`iso6523-actorid-upis::`; Leitweg drops white space and goes to upper case; mail is
+trimmed and lower case. Then check the form (IBAN check digits and so on). A value
+that fails is not checked.
+
+**Digest** (13.4). `scrypt(utf8("BIX1D|" + domain + "|" + tag + "|" + value), salt16,
+N=2^15, r=8, p=1, dkLen=32)`, first 8 hex digits. Raise the memory limit: Node
+`scryptSync(..., { maxmem: 64 * 1024 * 1024 })`, Python `hashlib.scrypt(...,
+maxmem=64*1024*1024)`; the defaults refuse 32 MiB. A pure JavaScript scrypt such as
+`@noble/hashes` works in a browser and gives the same bytes; the reference core uses
+it and the command line swaps in Node's.
+
+**Check** (13.5). `match`, `mismatch` or `not-published` per value; `current` from `f`
+when a file is in hand. Choose the domain: the one the user knows for the partner,
+else a domain of the held file, else a confirmed signer, else what the file names, and
+show it.
+
+**Show** (13.6). Keep the four results of section 7 and their exit codes. Add the
+confirmation line only when no value is a mismatch, naming the domain: "Unsigned, IBAN
+confirmed by DNS of muster-gmbh.example". Never "valid" or "verified". Give
+`iban-not-in-dns` the weight of `iban-changed-unproven`: it stops the payment until a
+person has confirmed the account. Give `value-not-in-dns`, `file-not-current` and
+`digest-record-invalid` as warnings. No record is not a warning.
+
+**Continuity** (section 8). In the comparison, a changed IBAN whose every new account
+is a `match` in the record of a domain that signed the held file, or of a domain the
+user recorded for the partner, is `iban-changed`, not unproven. Never take that domain
+from the new file. It does not touch `signer-changed` or document keys.
+
+**DNSSEC.** If your platform can validate DNSSEC, do it, and show whether the record
+was validated. Node's resolver and Python's standard library cannot; then a match is
+"what the network answered", and your product should not release a payment to a new
+account on it alone.
+
+The reference tool: `digestRecord`, `parseDigestRecord`, `readDigestRecords`,
+`checkDigest`, `digestWarnings`, `digestSummary` in `tool/src/bix.ts`; `lookupDigest`
+in `tool/src/cli.ts`. Tests inject DNS answers through the environment variable
+`BIX_TEST_DNS` (a JSON object of name to list of TXT values), so they never touch the
+network.
+
+## 8. Writing files
 
 - Write the payload with a higher `revision` each time. The issue day as a number (`20261205`) is allowed.
 - Leave out members that have no value. Empty strings and empty lists are not allowed.
@@ -225,7 +286,7 @@ VALID, KEY UNKNOWN
 - In a PDF, embed the file under its default name with `AFRelationship` `Supplement`, before the PDF is signed or sealed (section 10).
 - Keep the private key out of the mail system and out of the payload's reach: a program that signs should hold the key in the operating system's key store or a file only the user can read.
 
-## 8. Test vectors
+## 9. Test vectors
 
 [test/vectors.json](../test/vectors.json) holds five cases: a sole trader, a GmbH, a
 town, a construction firm with every 1.1 member, and a case with hard strings. Each
@@ -251,6 +312,16 @@ among the problems you report (paths are written `$.payload.channels.phones[0].v
 They cover each 1.1 member, a 1.0 reader reading a 1.1 file, a 1.1 member in a file
 that says `1.0`, the singular-and-list rule, a bad document hash, and fractions.
 
+`digest` in the same file holds the DNS digest vectors (section 13): the salt;
+`values`, each with `tag`, `input` as a person writes it, `normalised` (null if it
+cannot be checked) and `digest`; `make`, records made from the drafts in
+`examples/src` with given fields; and `records`, each a list of TXT records (each a
+list of strings to join) with the expected `status` (`found`, `invalid`, `none`) and,
+when found, the result of each value and `current`. The cases cover two IBANs, a forged
+IBAN, unpublished tags, unknown tags, a split record, two records, a missing or bad
+salt, upper-case or short digests, a repeated tag or digest, a bad `f`, a record over
+1,000 bytes and a tag with 21 digests.
+
 Reproduce every member of every case. That covers sections 2 and 5. It does not cover
 the lookup, the verification table or the comparison; test those against the files in
 [examples](../examples/) and the cases in [test/bix.test.ts](../test/bix.test.ts)
@@ -259,17 +330,17 @@ genuine and a forged change of bank details; a later minor version; malformed fi
 
 The test keys are public. A signature made with them proves nothing.
 
-## 9. The Python cross-check
+## 10. The Python cross-check
 
 [test/check_vectors.py](../test/check_vectors.py) is a second implementation of the
 core in plain Python with no packages: canonical form, hash, file name, signed
-message, Ed25519 verification after RFC 8032, and the well-formed check for 1.0 and
-1.1 readers. The schema check reads the published schema files, so as a 1.0 reader it
+message, Ed25519 verification after RFC 8032, the well-formed check for 1.0 and
+1.1 readers, and the DNS digest record (normalisation, digest, parser, check). The schema check reads the published schema files, so as a 1.0 reader it
 uses the frozen 1.0 schema. It shares no code with the TypeScript tool.
 
 ```
 $ python3 test/check_vectors.py
-python: 5 vectors, 38 well-formedness cases, 11 example files, all reproduced
+python: 5 vectors, 38 well-formedness cases, 11 example files, 42 digest cases, all reproduced
 ```
 
 `npm test` runs the TypeScript tests and then this check. Read the Python file first
@@ -327,6 +398,7 @@ A reader:
 - [ ] Never trusts the file name, `supersedes`, `at` or a URL inside the payload.
 - [ ] Compares full hashes, never the eight digits of the name.
 - [ ] Escapes text from a file before showing it.
+- [ ] If it reads DNS digest records: reproduces the `digest` vectors; keeps the result of section 7 unchanged; names the domain with every DNS confirmation and never says "valid" for it; stops on `iban-not-in-dns`; never takes the domain for IBAN continuity from the new file.
 
 A writer:
 
@@ -338,5 +410,6 @@ A writer:
 - [ ] Publishes keys with `from`, sets `until` when a key is retired, sets `revoked` when a key is lost.
 - [ ] Keeps the private key out of the file, the mail system and backups that others can read.
 - [ ] Embeds in a PDF before the PDF is signed or sealed.
+- [ ] If it publishes a DNS digest record: publishes it before the file, lists every account it asks to be paid to, updates it with each account change (and each file, if `f` is set), and leaves `iban` out for a private account.
 
 Comments and mistakes: open an issue at https://github.com/max-hester/business-identity-exchange.

@@ -1,7 +1,13 @@
 # BIX 1.1 -- Business Identity Exchange
 
-Status: draft 1, 12.12.2026. Licence: CC BY 4.0. Replaces nothing: BIX 1.0 (draft 1,
+Status: draft 2, 12.12.2026. Licence: CC BY 4.0. Replaces nothing: BIX 1.0 (draft 1,
 05.12.2026) stays in force, and every 1.0 file is a 1.1 file.
+
+Draft 2 adds the DNS digest record (section 13): a domain publishes short digests of
+single values of its file, such as an IBAN, so a receiver can check one value against
+the domain without a key. The file format does not change, so this stays version 1.1:
+the version rules of section 1.1 are about the file, its members and its hash, and none
+of them changes. The record carries its own version tag, `v=BIX1D`.
 
 Version 1.1 adds optional members only: several phone numbers and e-mail addresses
 (section 3.9), certificates and papers (3.10), places (3.11), signing powers (3.12),
@@ -529,6 +535,11 @@ What a reader shows and does:
 
 `at` is written by the signer and proves no time. It is only held against `from`.
 
+The four results stay as they are in 1.0. A reader that implements the DNS digest
+record (section 13) checks it beside them; the digest check never changes the result
+of a file. An unsigned file stays unsigned, even if every value in it is confirmed by
+DNS (section 13.6).
+
 ### 7.1 Warnings
 
 Besides the result, a reader SHOULD warn:
@@ -539,6 +550,10 @@ Besides the result, a reader SHOULD warn:
 | `declared-domain-differs` | `trust.domain` is set and no signature is from that domain. |
 | `domain-differs` | The website or a mail address in the file is at a host that is neither the signing domain, nor below it, nor above it. In 1.1 the addresses in `emails` count too. |
 | `document-expired` | 1.1. An entry in `documents` has `validUntil` before `today`. |
+| `iban-not-in-dns` | Draft 2. The domain's digest record publishes `iban`, and an IBAN of the file, or one the person typed, is not among its digests. Weight as `iban-changed-unproven`: stop, and confirm by phone on a number already known before paying. Section 13.6. |
+| `value-not-in-dns` | Draft 2. Another value is not among the digests its tag publishes. Section 13.6. |
+| `file-not-current` | Draft 2. The digest record has `f`, and it is not the start of the content hash of the file. Section 13.6. |
+| `digest-record-invalid` | Draft 2. The domain has a digest record that is malformed. Nothing is checked against it. Section 13.2. |
 
 ## 8. Replacing a file the receiver holds
 
@@ -568,6 +583,23 @@ The second case covers a company that has changed its key.
 | `not-linked` | The hash differs and `supersedes` is not the hash of the held file. | Note only: a revision may be missing in between. |
 | `other-company` | Neither the VAT ID nor the name matches. | Do not replace. |
 
+**Continuity for the IBAN through DNS (draft 2).** If the new file does not continue
+the held one, but every IBAN of the new file is a `match` in the digest record
+(section 13) of a domain that signed the held file, or of a domain the receiver
+recorded for this partner from its own knowledge, the set of IBANs counts as continued:
+a changed IBAN is `iban-changed`, not `iban-changed-unproven`. The new file must not be
+invalid and must have at least one IBAN. This is continuity for the IBANs only. It
+does not count for `signer-changed` or `document-keys-changed-unproven`, and a domain
+named in an unsigned new file, or in its `trust.domain`, never counts.
+
+Why: a digest record proves what the second case of continuity proves about an
+account: that whoever controls the domain today stands behind it. It proves nothing
+about who wrote the rest of the file, so it cannot stand in for the signer. DNS is
+weaker than the key file over HTTPS when DNSSEC is missing (section 11); it is the
+same as a key published by DNS record (section 6.2), which section 7 already accepts.
+The domain must come from the held file or from the receiver, because a forger can
+publish a digest record for a domain of his own and name it in his file.
+
 `supersedes` is a convenience for ordering. It is not a protection: anyone can copy
 a hash into a forged file. The protection is continuity of the signer.
 
@@ -582,6 +614,8 @@ named contact, is personal data under the GDPR.
 - A receiver uses the data for the business relationship it was sent for.
 - `entity.powers` (1.1) names people and may carry their keys and limits. Representatives in the commercial register are public; limits and keys are not. A writer MUST list a person in `powers` only with that person's knowledge, and SHOULD leave `limit` and `keys` out of a file it publishes on its website.
 - A named person in a `place` note or a document note is personal data too. Role names are preferred.
+- **The DNS digest record (draft 2) is public, and so is its salt.** Anyone can test a guess against it: is `DE89370400440532013000` the account of `muster-gmbh.example`? The scrypt cost (section 13.8) makes each guess cost about 0.12 seconds of one processor core and 32 MiB of memory, and the salt of each domain stops a table computed once for all domains. It does not make a targeted search impossible. A German IBAN of a known bank has 10^10 candidates (ten digits of account number; the IBAN check digits follow from them). Trying all costs about 1.2 x 10^9 core-seconds, about 325,000 core-hours: at cloud prices of a few cents per core-hour, some thousands of euros per bank code, or 3.8 years on the 18-thread laptop the figures were measured on. The 32-bit digest leaves about 2.3 candidates of the 10^10 per digest, but most German banks also put a check digit into the account number, which cuts the candidates and the cost by about ten; then the true account is usually the only one left. So the truncation is no privacy protection for a single account; only the cost is, and only against an attacker who would not pay a few hundred to a few thousand euros. A VAT ID (DE: 10^8 candidates) takes about 3,250 core-hours; a role mailbox is guessed in a few tries.
+- Business IBANs, VAT IDs and tax numbers are printed on every invoice, so for them the record says nothing new to anyone who has had an invoice. A sole trader's private account is personal data: a company SHOULD publish `iban` only for business accounts, and a sole trader who invoices from a private account SHOULD leave `iban` out. Every field of the record is opt-in. `mail` SHOULD list role mailboxes only (`rechnung@...`), never a person's address.
 
 ## 10. Carrying a file
 
@@ -614,6 +648,11 @@ note. A vCard is never turned back into a BIX file.
 - **Parsing.** A reader refuses files over its size limit and parses with a JSON parser that does not execute anything. Text from a file is data: it is escaped before it is shown.
 - **Listed documents (1.1).** An entry in `documents` is the company's statement, not the authority's. A matching hash shows only that the company listed this PDF (section 3.10).
 - **Document keys (1.1).** They are endorsed by the file and never judge a BIX signature (section 3.12). A forger who replaces a file to add his own document key meets the same continuity check as one who changes an IBAN (section 8).
+- **DNS digest record: spoofing (draft 2).** A digest record comes over plain DNS. On a hostile network, or through a poisoned resolver, an attacker can answer with his own record, salt and digests, and his IBAN then matches. A company SHOULD sign its zone with DNSSEC, and a reader that can check DNSSEC SHOULD do so and SHOULD say whether it did. A reader without DNSSEC treats a `match` as what it is: a statement of whoever answered for the domain on the network in use. It SHOULD use a resolver it trusts (the company's own, not one of a public Wi-Fi), and it SHOULD NOT let a DNS `match` alone release a payment to an account that is new for this partner; that still takes the call of section 8. A `mismatch` needs no DNSSEC to be acted on: stopping is always safe.
+- **DNS digest record: a taken-over domain.** Whoever controls the domain's DNS can publish any digests, just as he can publish any key. Record and file changed by the same attacker are not detected. The call on a number already known is the control that still works.
+- **DNS digest record: caching.** Resolvers keep a record for its TTL. A company that changes an account publishes the new record first, waits out the TTL of the old one, then sends the new file; a receiver may otherwise see `iban-not-in-dns` for a genuine new account, and should then ask, not pay. A TTL of one hour (3600) is a fair choice. A reader MAY cache a digest record for its TTL, at most a day.
+- **DNS digest record: changing the salt.** A new `s` changes every digest. A company MAY change it at any time, and replaces the whole record at once; there is no overlap and no announcement. Changing it does not undo what was already learned from the old record.
+- **DNS digest record: forgery.** A forger cannot choose an IBAN freely: it must be an account he controls. His chance that one such account matches one published digest is 1 in 2^32, about 1 in 4.3 billion (section 13.7).
 - **The algorithm.** Ed25519 only. A reader MUST refuse any other `alg` in a 1.0 or 1.1 signature. A later version can add algorithms; an eIDAS seal (X.509) would be a new signature kind beside the domain key.
 
 ## 12. Test vectors
@@ -625,4 +664,196 @@ path it must report; each names the reader version, 1.0 or 1.1. An implementatio
 right when it reproduces all of them. `tool/` (TypeScript) and `test/check_vectors.py`
 (Python, no packages) are two independent implementations that do.
 `examples/documents/` holds the invented sample papers whose hashes the construction
-example lists.
+example lists. `digest` in `test/vectors.json` holds the DNS digest vectors of section
+13: single values in the forms people write them with their normalised form and digest
+under a fixed salt, records made from the examples, and records a reader must read,
+refuse or ignore, with the result of each value checked. Both implementations
+reproduce them.
+
+## 13. DNS digest record (draft 2)
+
+### 13.1 Purpose
+
+A company publishes in DNS short digests of single values of its file: above all its
+IBANs, also its VAT ID, tax number and others. A receiver who holds one value checks
+it against the company's domain. Two uses:
+
+- An unsigned file is confirmed field by field by the domain, with no key to manage.
+- A value read off a document that carries no BIX file at all, such as the IBAN on a plain PDF invoice, is checked against the domain of its sender.
+
+The record is opt-in, field by field. It changes no file, no hash and no signature.
+
+### 13.2 The record
+
+One TXT record at `_bix-digest.<domain>`:
+
+```
+_bix-digest.muster-gmbh.example. IN TXT "v=BIX1D; s=AAECAwQFBgcICQoLDA0ODw; f=211df962142520ab; iban=4ce880a5,77e2a545; vat=8c7974a8; tax=731511e3"
+```
+
+The record is a list of tags `name=value`, separated by `;`, in the style of the key
+record of section 6.2.
+
+1. The first tag is `v=BIX1D`. A TXT value whose first tag is not `v=BIX1D` is not a digest record and is ignored, like an SPF record at the same name.
+2. A tag name is lower-case letters and digits, starting with a letter. White space (space and tab) around names, `=`, values and `;` is ignored. Empty parts between semicolons, and a final `;`, are allowed.
+3. No tag appears twice.
+4. A record may be split into several strings of up to 255 bytes; a reader joins them without a separator. All joined, a record MUST NOT be longer than 1,000 bytes.
+5. If a name holds two or more digest records, none counts.
+
+| Tag | Required | Value |
+|---|---|---|
+| `v` | yes | `BIX1D`. First. |
+| `s` | yes | The salt: 16 random bytes, base64url without padding (22 characters, in canonical form). Chosen by the company for its domain. |
+| `f` | no | The first 16 hex digits of the content hash (section 2.2) of the company's current file, lower case. |
+| `iban` | no | Digests of the IBANs of `payment.accounts`. |
+| `vat` | no | Digest of `entity.vatId`. |
+| `tax` | no | Digest of `entity.taxNumber`. |
+| `bid` | no | Digest of `entity.businessId`. |
+| `reg` | no | Digest of `entity.register.number`. |
+| `peppol` | no | Digest of `einvoice.receive.peppolId`. |
+| `leitweg` | no | Digest of `einvoice.receive.leitwegId`. |
+| `cid` | no | Digest of `payment.creditorId`. |
+| `mail` | no | Digests of the invoicing addresses: `einvoice.receive.email`, and `email` and `emails` of contacts with the role `invoicing`. |
+
+Each field tag holds a comma list of 1 to 20 digests, each 8 lower-case hex digits,
+no digest twice. So two accounts, two forms of a tax number or two invoicing mailboxes
+each get their own digest. The order means nothing.
+
+A record that breaks rules 2 to 4 or this table (no `s`, a salt of the wrong form, an
+`f` that is not 16 hex digits, a digest that is not 8 lower-case hex digits, more than
+20 digests in a tag, a digest twice) is malformed: the reader checks nothing against it
+and warns `digest-record-invalid`. Tags the reader does not know are ignored, with any
+value. A later change of the digest function (another cost, another truncation) needs
+a new `v` value, never a new tag, because a reader that ignored such a tag would
+compute wrong digests and report false mismatches.
+
+A company SHOULD list every value of a tag it publishes: every account it asks to be
+paid to, every invoicing mailbox. An account left out is reported as not in DNS.
+
+### 13.3 Normalisation
+
+A digest is made of the normalised value, so that the forms people write give the same
+digest. The value is first put in Unicode NFC. "Upper case" and "lower case" below
+change the ASCII letters only (`a` to `z`, `A` to `Z`); other characters stay as they
+are, so every language computes the same.
+
+| Tag | Normalised value | A value that cannot be checked |
+|---|---|---|
+| `iban` | Upper case; every character other than `A-Z 0-9` dropped. `DE89 3704 0044 0532 0130 00` gives `DE89370400440532013000`. | Fails the IBAN check digits (section 3.4). |
+| `vat` | Upper case; every character other than `A-Z 0-9 + *` dropped. `DE 123 456 789` gives `DE123456789`. | Does not match the pattern of `vatId` (prefix of two letters, then 2 to 12 characters). |
+| `tax` | Upper case; every character other than `A-Z 0-9` dropped. `30/123/45678` gives `3012345678`. | Empty. |
+| `bid` | As `tax`. `DE123456789-00001` gives `DE12345678900001`. | Empty. |
+| `reg` | As `tax`, over the register number alone. `HRB 123456 B` gives `HRB123456B`. | Empty. |
+| `peppol` | Spaces, tabs, line breaks and no-break spaces dropped; lower case; a leading `iso6523-actorid-upis::` dropped. `9930:DE123456789` gives `9930:de123456789`. | Not four digits, a colon and an ID. |
+| `leitweg` | Spaces, tabs, line breaks and no-break spaces dropped; upper case. | Does not match the pattern of `leitwegId`. |
+| `cid` | As `iban`. | Does not match the pattern of `creditorId`. |
+| `mail` | Spaces, tabs and line breaks at both ends dropped; lower case. | Not `local@host.tld`. |
+
+**Why `reg` covers the number only.** The same court is written in many ways
+(`Amtsgericht Charlottenburg`, `AG Charlottenburg`, `Registergericht Berlin`). With
+the court in the digest, honest values would come out as mismatches, and a mismatch
+must mean something. The number with its type (`HRB`, `HRA`, `GnR`, `PR`, `VR`) is
+what a receiver checks.
+
+**A German tax number** has a form of the Land (`30/123/45678`) and a federal form of
+13 digits. They give different digests. A company publishes the form it prints on its
+invoices, or both in one `tax` list.
+
+### 13.4 The digest
+
+```
+digest = first 8 hex digits (lower case) of
+         scrypt(P = UTF-8 of "BIX1D|" + domain + "|" + tag + "|" + normalised value,
+                S = the 16 bytes of s, N = 2^15, r = 8, p = 1, dkLen = 32)
+```
+
+scrypt is RFC 7914. `domain` is the domain of the record: lower case, no final dot, an
+international name in its `xn--` form. `tag` is the field tag, such as `iban`. The
+first 8 hex digits are the first 4 bytes, 32 bits, of the output.
+
+The domain and tag are inside the password, so a record copied to another domain, or a
+digest moved to another tag, matches nothing. Implementations must allow scrypt more
+memory than many default to: 128 x N x r is 32 MiB, and the default limit of Node's
+`crypto.scryptSync` and of Python's `hashlib.scrypt` (32 MiB) refuses it; set the
+limit to 64 MiB.
+
+### 13.5 Checking
+
+**Which domain.** The domain to check, in this order:
+
+1. The domain the receiver already knows as the partner's: from its own records, a contract, the held file.
+2. A domain that signed the held file (section 8).
+3. A domain whose signature on the file is confirmed (section 7).
+4. A signing domain of the file, or its `trust.domain`, or the host of the sender's mail address. These come with the file. A forger can name a domain of his own and publish a record for it. The reader MUST show the domain with every result, as it does for a signature.
+
+**Lookup.** The lookup of `_bix-digest.<domain>` ends in one of four ways: **found**
+(one valid digest record), **invalid** (a malformed record, or more than one), **none**
+(no TXT record with `v=BIX1D`), **not available** (no network, a DNS error).
+
+**Each value.** For a value and its tag, with a record found:
+
+| Result | When |
+|---|---|
+| `match` | The record has the tag, and the digest of the normalised value is among its digests. |
+| `mismatch` | The record has the tag, and the digest is not among them. |
+| `not-published` | The record does not have the tag. |
+
+A value that cannot be normalised (section 13.3) is not checked; a reader tells the
+person the value is malformed. A reader of a file checks every value of the file that
+has a tag: every IBAN, the VAT ID, and so on.
+
+**The current file.** If the record has `f` and a file is in hand, the file is the
+current one if its content hash starts with `f`.
+
+### 13.6 What a reader shows and does
+
+The result of section 7 stays the first thing a reader shows, and the digest check
+never changes it. Beside it:
+
+- **All checked values of a tag match, and no value of any tag is a mismatch:** the reader names what DNS confirms, and the domain: "Unsigned, IBAN confirmed by DNS of muster-gmbh.example." It names each tag whose values all match ("IBAN and VAT ID confirmed by DNS of ..."). It MUST NOT call the file or the value "valid", "verified" or "checked" without the domain, and MUST NOT show a DNS confirmation like a signature that is confirmed: the file stays unsigned, and nothing says who wrote the rest of it.
+- **An IBAN is a mismatch, and the record publishes `iban`:** warning `iban-not-in-dns`. Stop. Confirm the account by phone, on a number already known, before paying. This holds for an IBAN of a file and for one the person typed or read off a PDF. The reader shows no confirmation line while any value is a mismatch.
+- **Another value is a mismatch:** warning `value-not-in-dns`. Tell the person.
+- **`f` is present and differs:** warning `file-not-current`. Ask the partner for the current file. It does not, alone, make an IBAN unproven.
+- **The record is malformed:** warning `digest-record-invalid`. Nothing was checked.
+- **No record, not available, or the tag not published:** nothing is confirmed and nothing is warned. A reader MAY note it. The absence of a record is never a reason to distrust a file; most domains will have none.
+
+A value that is not published is neither confirmed nor refused.
+
+### 13.7 Why 32 bits are enough against forgery
+
+The forger of "our bank details have changed" needs his own account to match a digest
+the real company published. He cannot choose an IBAN freely: it must be an account he
+controls, opened at a bank under its checks. For one account the chance is 1 in 2^32,
+about 1 in 4.3 billion, per published IBAN. With five published accounts and a
+thousand accounts of his own, it is still about 1 in 860,000. He can compute offline
+whether an account would match (the salt is public), but he cannot make a matching
+account exist. A longer digest would add nothing he could exploit and would make the
+record longer; a shorter one would let him try.
+
+The 32 bits do not protect against an attacker who changes the record itself: he
+controls the domain's DNS, or spoofs it (section 11).
+
+### 13.8 Cost
+
+scrypt with N = 2^15, r = 8, p = 1 takes 32 MiB of memory per digest. Measured on an
+Intel Core Ultra 5 125H (2026 laptop, 18 threads):
+
+| Implementation | Time per digest |
+|---|---|
+| Node 22, `crypto.scryptSync` (OpenSSL) | 116 to 119 ms |
+| Node 22, pure JavaScript (`@noble/hashes`) | about 164 ms |
+| Python 3.7, `hashlib.scrypt` (OpenSSL) | about 139 ms |
+| All 18 threads at once (Node, OpenSSL) | about 83 digests per second; memory bandwidth limits it |
+
+A receiver who checks one IBAN spends about a tenth of a second. A file with ten
+checkable values takes about a second, a record of a company with every field about
+the same. A phone may take two to four times as long. For the cost to a guesser, see
+section 9.
+
+### 13.9 Publishing and changing
+
+- Make the record from the current file, with the fields chosen. Publish it before the file is sent, so that the file never arrives before its record.
+- Change the record with every new file if it has `f`, and always when an account or another published value changes. Leave `f` out if the record cannot follow every revision.
+- To change an account: publish the new record (old account out, new account in, or both while both are in use), wait out the TTL of the old record, then send the new file signed as section 8 asks.
+- A new salt is allowed at any time. It needs every digest computed again. Keep the salt if the record is to be updated without changing it.
+- A company that cannot keep the record current SHOULD remove it rather than leave it wrong: a stale `iban` stops genuine payments.

@@ -78,6 +78,7 @@ that rule.
 - The default file name is the company name plus the first eight digits of that hash: `Muster-GmbH-211df962.bix`. Signing does not change it.
 - Signatures are Ed25519. The company publishes its public key at `https://<domain>/.well-known/bix-keys.json`, or in a DNS TXT record.
 - A check ends in one of four results: valid and confirmed by the domain, valid with an unknown key, unsigned, invalid.
+- Optional, since 1.1 draft 2: a DNS digest record at `_bix-digest.<domain>` with short scrypt digests of single values. A receiver checks an IBAN, from an unsigned file or read off a plain PDF invoice, against the domain without any key. The file format does not change.
 
 ## The tool
 
@@ -98,6 +99,8 @@ bix extract rechnung.bix.pdf
 bix vcard Firma-xxxxxxxx.bix
 bix sha256 freistellung.pdf               # the hash to list a certificate under documents
 bix match Firma-xxxxxxxx.bix paper.pdf    # which listed document a PDF copy is
+bix digest Firma-xxxxxxxx.bix --new-salt  # the TXT record for _bix-digest.firma.de
+bix digest-check firma.de --iban DE...    # one IBAN against the domain's digest record
 ```
 
 ## Tests
@@ -118,5 +121,5 @@ The tool and the tests: MIT. See `LICENSE`. Anyone may implement the format.
 
 ## Status
 
-BIX 1.0 draft 1, 05.12.2026. BIX 1.1 draft 1, 12.12.2026. No media type and no well-known path is registered yet. Comments
+BIX 1.0 draft 1, 05.12.2026. BIX 1.1 draft 2, 12.12.2026 (draft 2 adds the DNS digest record). No media type and no well-known path is registered yet. Comments
 are welcome as issues at https://github.com/max-hester/business-identity-exchange.

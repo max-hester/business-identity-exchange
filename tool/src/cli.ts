@@ -2,12 +2,28 @@
 // itself is in bix.ts.
 
 import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { scryptSync } from 'node:crypto'
 import { resolveTxt } from 'node:dns/promises'
+import { domainToASCII } from 'node:url'
 import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import {
+  DIGEST_LABELS,
+  DIGEST_SCRYPT,
+  DIGEST_TAGS,
+  checkDigest,
   compare,
+  digestRecord,
+  digestSummary,
+  digestValuesOf,
+  digestWarnings,
   dnsRecord,
+  newDigestSalt,
+  normalizeDigestValue,
+  normalizeDomain,
+  readDigestRecords,
+  txtStrings,
+  useScrypt,
   fileName,
   heldOf,
   keysFile,
@@ -27,12 +43,18 @@ import {
   versionFor,
   type BixFile,
   type BixPayload,
+  type DigestCheck,
+  type DigestLookup,
+  type DigestTag,
   type Problem,
   type PublishedKey,
 } from './bix.ts'
 import { attachBix, extractBix } from './pdf.ts'
 
-const HELP = `bix -- Business Identity Exchange 1.1 (reads 1.0 and 1.1)
+// The platform's scrypt is about a third faster than the pure one in bix.ts, and gives the same bytes.
+useScrypt((password, salt) => new Uint8Array(scryptSync(password, salt, DIGEST_SCRYPT.dkLen, { N: DIGEST_SCRYPT.N, r: DIGEST_SCRYPT.r, p: DIGEST_SCRYPT.p, maxmem: 64 * 1024 * 1024 })))
+
+const HELP = `bix -- Business Identity Exchange 1.1 draft 2 (reads 1.0 and 1.1)
 
   bix new [--from draft.json] [--out dir]     make a .bix (asks questions without --from)
   bix revise old.bix --from draft.json        next revision, linked to the old one
@@ -40,7 +62,9 @@ const HELP = `bix -- Business Identity Exchange 1.1 (reads 1.0 and 1.1)
   bix keys --key file [--until YYYY-MM-DD] [--add old-keys.json] [--dns]
                                               print the bix-keys.json to publish
   bix sign file.bix --key file                add your signature (the file name stays)
-  bix verify file.bix|file.pdf [--offline] [--held old.bix] [--json]
+  bix verify file.bix|file.pdf [--offline] [--held old.bix] [--domain d] [--json]
+                                              --domain: the partner's domain as you know it,
+                                              for the DNS digest check
   bix hash file.bix                           print the content hash
   bix name file.bix                           print the default file name
   bix attach file.bix in.pdf [--out out.pdf]  put the file into a PDF (default: in.bix.pdf)
@@ -48,11 +72,21 @@ const HELP = `bix -- Business Identity Exchange 1.1 (reads 1.0 and 1.1)
   bix vcard file.bix [--out file.vcf]         export a vCard for address books
   bix sha256 paper.pdf                        print the hash to list a document under documents[]
   bix match file.bix paper.pdf                say which listed document a PDF copy is
+  bix digest file.bix --salt s|--new-salt [--fields iban,vat,...|all] [--domain d] [--no-current]
+                                              print the DNS digest record (default fields iban,vat,tax)
+  bix digest-check domain --iban DE.. [--vat ..] [--tax ..] [--bid ..] [--reg ..] [--peppol ..]
+                   [--leitweg ..] [--cid ..] [--mail ..] [--json]
+                                              check single values against the domain's digest record
 
 A file is written as version 1.1 only if it uses a member that 1.1 adds; else as 1.0.
 
 verify ends with 0 = signed and confirmed by the domain, 1 = invalid or malformed,
-2 = signed but the key could not be looked up, 3 = unsigned.`
+2 = signed but the key could not be looked up, 3 = unsigned. The DNS digest check
+does not change these codes.
+
+digest-check ends with 0 = every value matches, 1 = a value does not match,
+2 = the record could not be looked up or is malformed, 3 = no record, or a field
+is not published.`
 
 interface Args {
   rest: string[]
@@ -62,7 +96,7 @@ interface Args {
 function args(argv: string[]): Args {
   const rest: string[] = []
   const opt: Record<string, string | true> = {}
-  const flags = new Set(['offline', 'json', 'dns', 'help', 'force'])
+  const flags = new Set(['offline', 'json', 'dns', 'help', 'force', 'new-salt', 'no-current', 'no-digest'])
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (!a.startsWith('--')) rest.push(a)
@@ -159,13 +193,59 @@ export async function lookupKeys(domain: string): Promise<Lookup> {
   }
   if (!test) {
     try {
-      const keys = readDnsRecords((await resolveTxt(`_bix.${domain}`)).map((chunks) => chunks.join('')))
+      const keys = readDnsRecords(await txtRecords(`_bix.${domain}`))
       if (keys.length) return { keys, source: 'dns', note: `_bix.${domain}` }
     } catch {
       // no record
     }
   }
   return { keys: null, source: 'none', note: httpsNote }
+}
+
+/**
+ * The TXT values at a name, each with its strings joined. BIX_TEST_DNS, a JSON object of name to
+ * list of values, replaces DNS; it is for the tests only. Throws with code ENOTFOUND or ENODATA
+ * when there is no record.
+ */
+async function txtRecords(name: string): Promise<string[]> {
+  const test = process.env.BIX_TEST_DNS
+  if (test !== undefined) {
+    const v = (JSON.parse(test) as Record<string, string[]>)[name]
+    if (!v) throw Object.assign(new Error(`no record at ${name}`), { code: 'ENOTFOUND' })
+    return v
+  }
+  return (await resolveTxt(name)).map((chunks) => chunks.join(''))
+}
+
+/** The DNS digest record of a domain (spec section 13): found, malformed, none, or not available. */
+export async function lookupDigest(domain: string): Promise<DigestLookup> {
+  try {
+    return readDigestRecords(await txtRecords(`_bix-digest.${domain}`))
+  } catch (e) {
+    const code = (e as { code?: string }).code
+    if (code === 'ENOTFOUND' || code === 'ENODATA') return { status: 'none' }
+    return { status: 'not-available', problem: (e as Error).message }
+  }
+}
+
+/** A domain as typed, in its ASCII form. */
+function domainArg(d: string): string {
+  const ascii = domainToASCII(d.trim().replace(/\.$/, ''))
+  if (!ascii) throw new Error(`${d} is not a domain name`)
+  return normalizeDomain(ascii)
+}
+
+const RESULT_WORD = { match: 'match', mismatch: 'NOT IN DNS', 'not-published': 'not published' } as const
+
+function sayDigest(c: DigestCheck): void {
+  const at = `_bix-digest.${c.domain}`
+  if (c.status === 'none') return say(`  dns       no digest record at ${at}`)
+  if (c.status === 'not-available') return say(`  dns       the digest record at ${at} could not be looked up (${c.problem})`)
+  if (c.status === 'invalid') return say(`  dns       the digest record at ${at} is malformed: ${c.problem}`)
+  for (const v of c.values) if (v.result !== 'not-published') say(`  dns       ${DIGEST_LABELS[v.tag]} ${v.value}: ${RESULT_WORD[v.result]}`)
+  const unpublished = [...new Set(c.values.filter((v) => v.result === 'not-published').map((v) => DIGEST_LABELS[v.tag]))]
+  if (unpublished.length) say(`  dns       not published: ${unpublished.join(', ')}`)
+  if (c.current !== undefined) say(`  dns       ${c.current ? 'this is the file the domain names as current' : 'the domain names another file as current'}`)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -353,16 +433,38 @@ async function cmdVerify(a: Args): Promise<number> {
   const day = text(a.opt.today) ?? today()
   const v = verify(file, published, day)
   const held = text(a.opt.held)
-  const warnings = [...v.warnings, ...(held ? compare(heldOf((await readBix(held)).file), file, v) : [])]
-  if (a.opt.json) say(JSON.stringify({ ...v, warnings, name: fileName(file.payload) }, null, 2))
+  const heldFile = held ? (await readBix(held)).file : undefined
+  const known = text(a.opt.domain) ? domainArg(text(a.opt.domain)!) : undefined
+  // The DNS digest check (spec section 13.5): the domain the receiver knows, else a domain that
+  // signed the held file, else a confirmed signer, else any signer, else trust.domain of the file.
+  let digest: DigestCheck | undefined
+  if (!a.opt.offline && !a.opt['no-digest']) {
+    const domain =
+      known ??
+      heldFile?.signatures?.[0]?.domain ??
+      v.signatures.find((s) => s.result === 'confirmed')?.domain ??
+      v.signatures[0]?.domain ??
+      file.payload.trust?.domain
+    if (domain) digest = checkDigest(domain, await lookupDigest(domain), digestValuesOf(file.payload), v.hash)
+  }
+  const warnings = [
+    ...v.warnings,
+    ...(digest ? digestWarnings(digest) : []),
+    ...(heldFile ? compare(heldOf(heldFile, { digestDomain: known }), file, v, digest) : []),
+  ]
+  const summary = digest ? digestSummary(digest) : null
+  if (a.opt.json) say(JSON.stringify({ ...v, warnings, ...(digest ? { digest } : {}), name: fileName(file.payload) }, null, 2))
   else {
-    say(`${RESULT_TEXT[v.result]}`)
+    // The first line names the IBAN when the record confirms it, else what it confirms; the dns lines give each value.
+    const head = !summary || v.result === 'invalid' ? '' : digest!.values.some((x) => x.tag === 'iban') ? `IBAN CONFIRMED BY DNS OF ${digest!.domain}` : `${summary.replace(/ confirmed by DNS of .*$/, '').toUpperCase()} CONFIRMED BY DNS OF ${digest!.domain}`
+    say(`${RESULT_TEXT[v.result]}${head ? `, ${head}` : ''}`)
     say(`  company   ${file.payload.entity.name}`)
     say(`  revision  ${file.payload.meta.revision}, issued ${file.payload.meta.issued}`)
     say(`  hash      ${v.hash}`)
     for (const s of v.signatures) say(`  signature ${s.domain} (key ${s.kid}): ${s.result} -- ${REASON_TEXT[s.reason]}`)
     for (const d of file.payload.documents ?? [])
       say(`  document  ${[d.type, d.issuer, d.number, d.validUntil && `valid until ${d.validUntil}`].filter(Boolean).join(', ')}${d.hash ? ` (hash ${d.hash.slice(0, 8)})` : ''}`)
+    if (digest) sayDigest(digest)
     for (const n of notes) say(`  note      ${n}`)
     for (const w of warnings) say(`  WARNING   ${w.text}`)
     const expected = fileName(file.payload)
@@ -415,6 +517,71 @@ async function cmdMatch(a: Args): Promise<number> {
   return 0
 }
 
+function digestFields(v: string | true | undefined): DigestTag[] {
+  if (v === undefined) return ['iban', 'vat', 'tax']
+  if (v === 'all') return [...DIGEST_TAGS]
+  if (v === true) throw new Error('--fields needs a value, such as iban,vat')
+  const out = v.split(',').map((x) => x.trim())
+  for (const t of out) if (!(DIGEST_TAGS as readonly string[]).includes(t)) throw new Error(`unknown field ${t}; known: ${DIGEST_TAGS.join(', ')}`)
+  return out as DigestTag[]
+}
+
+async function cmdDigest(a: Args): Promise<number> {
+  if (!a.rest[0]) throw new Error('usage: bix digest file.bix --salt s|--new-salt [--fields iban,vat,...]')
+  const { file, problems } = await readBix(a.rest[0])
+  if (problems.length) {
+    warn('No record. The file has problems:')
+    listProblems(problems)
+    return 1
+  }
+  const salt = a.opt['new-salt'] ? newDigestSalt() : text(a.opt.salt)
+  if (!salt) throw new Error('give the salt of your current record with --salt, or make a new one with --new-salt')
+  const d = text(a.opt.domain) ?? file.payload.trust?.domain ?? file.signatures?.[0]?.domain
+  if (!d) throw new Error('give the domain with --domain; the file names none in trust.domain')
+  const domain = domainArg(d)
+  const fields = digestFields(a.opt.fields)
+  const record = digestRecord(file.payload, { domain, salt, fields, current: !a.opt['no-current'] })
+  say(`_bix-digest.${domain}. IN TXT ${txtStrings(record)}`)
+  const values = digestValuesOf(file.payload)
+  const missing = fields.filter((t) => !values[t])
+  if (missing.length && a.opt.fields !== 'all') warn(`The file has no value for: ${missing.join(', ')}. Left out.`)
+  if (fields.includes('iban') && values.iban && !file.payload.entity.register) warn('The file has no register entry. If an account is a private account, it is personal data: publish iban only for business accounts (specification, section 9), or leave it out with --fields.')
+  if (a.opt['new-salt']) warn('A new salt. Keep it (s=...) if you want to update the record later with --salt; a new salt is allowed any time.')
+  return 0
+}
+
+async function cmdDigestCheck(a: Args): Promise<number> {
+  if (!a.rest[0]) throw new Error('usage: bix digest-check domain --iban DE... [--vat ...]')
+  const domain = domainArg(a.rest[0])
+  const values: Partial<Record<DigestTag, string[]>> = {}
+  for (const tag of DIGEST_TAGS) {
+    const raw = text(a.opt[tag])
+    if (raw === undefined) continue
+    const list = raw.split(',').map((x) => x.trim()).filter(Boolean)
+    values[tag] = list.map((x) => {
+      const n = normalizeDigestValue(tag, x)
+      if (n === null) throw new Error(`"${x}" is not a ${DIGEST_LABELS[tag]} that can be checked${tag === 'iban' ? ' (check digits?)' : ''}`)
+      return n
+    })
+  }
+  if (!Object.keys(values).length) throw new Error(`give at least one value: ${DIGEST_TAGS.map((t) => `--${t}`).join(', ')}`)
+  const c = checkDigest(domain, await lookupDigest(domain), values)
+  const warnings = digestWarnings(c)
+  if (a.opt.json) say(JSON.stringify({ ...c, warnings }, null, 2))
+  else {
+    const summary = digestSummary(c)
+    const allMatch = c.status === 'found' && c.values.every((v) => v.result === 'match')
+    say(c.status !== 'found' ? 'NOT CHECKED' : allMatch ? `MATCH -- ${summary}` : c.values.some((v) => v.result === 'mismatch') ? 'NO MATCH' : 'PARTLY NOT PUBLISHED')
+    sayDigest(c)
+    for (const w of warnings) say(`  WARNING   ${w.text}`)
+    if (allMatch) say(`  This says only that whoever controls the DNS of ${domain} publishes these values. Make sure ${domain} is your partner's domain.`)
+  }
+  if (c.status === 'not-available' || c.status === 'invalid') return 2
+  if (c.status === 'none') return 3
+  if (c.values.some((v) => v.result === 'mismatch')) return 1
+  return c.values.some((v) => v.result === 'not-published') ? 3 : 0
+}
+
 export async function main(argv: string[]): Promise<number> {
   try {
     const [cmd, ...more] = argv
@@ -437,6 +604,8 @@ export async function main(argv: string[]): Promise<number> {
       return 0
     }
     if (cmd === 'match') return await cmdMatch(a)
+    if (cmd === 'digest') return await cmdDigest(a)
+    if (cmd === 'digest-check') return await cmdDigestCheck(a)
     if (cmd === 'hash' || cmd === 'name' || cmd === 'vcard') {
       if (!a.rest[0]) throw new Error(`usage: bix ${cmd} file.bix`)
       const { file } = await readBix(a.rest[0])

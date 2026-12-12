@@ -1,6 +1,6 @@
 {
   "name": "bix",
-  "version": "1.1.0-draft.1",
+  "version": "1.1.0-draft.2",
   "description": "BIX -- Business Identity Exchange: a signable file for a company's invoicing, payment and contact data",
   "private": true,
   "type": "module",

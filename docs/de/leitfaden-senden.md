@@ -1,6 +1,6 @@
 # Leitfaden: die eigene Datei weitergeben
 
-Autor: Max Hester. Stand: Draft 1, 05.12.2026; Teile zu BIX 1.1 vom 12.12.2026.
+Autor: Max Hester. Stand: Draft 1, 05.12.2026; Teile zu BIX 1.1 und zum DNS-Digest-Eintrag vom 12.12.2026.
 
 Dieser Leitfaden ist für ein Unternehmen, das seinen Geschäftspartnern eine BIX-Datei
 geben möchte: erstellen, signieren, Schlüssel veröffentlichen, versenden und später
@@ -321,7 +321,83 @@ Was das leistet und was nicht:
 - Ein sorgfältiger Zahler ruft Sie trotzdem unter einer bereits bekannten Nummer an. Nehmen Sie diesen Anruf an. Bei großen Beträgen ersetzt die signierte Datei ihn nicht.
 - Keine Bank hat das neue Konto bestätigt. Die Bank des Zahlers kann den Namen weiterhin mit der Empfängerüberprüfung (Verification of Payee) abgleichen.
 
-## 8. Was Ihre Datei nicht beweist
+## 8. Einen DNS-Digest-Eintrag veröffentlichen (freiwillig)
+
+Mit einem DNS-Digest-Eintrag kann ein Partner einzelne Werte, vor allem Ihre IBAN,
+gegen Ihre Domain prüfen: in einer unsignierten Datei, oder abgelesen von einer
+einfachen PDF-Rechnung ganz ohne BIX-Datei. Dafür brauchen Sie keinen Schlüssel, nur
+das Recht, einen TXT-Eintrag zu setzen. Der Eintrag enthält kurze Prüfwerte, nicht die
+Werte selbst (Spezifikation, Abschnitt 13).
+
+Erzeugen Sie den Eintrag aus Ihrer Datei:
+
+```
+$ bix digest Muster-GmbH-211df962.bix --new-salt
+_bix-digest.muster-gmbh.example. IN TXT "v=BIX1D; s=HhDE9vDSLkgvSOTcRSkGiw; f=211df962142520ab; iban=0ea90e19,9f31e3e6; vat=75a408b2; tax=54b69177"
+A new salt. Keep it (s=...) if you want to update the record later with --salt; a new salt is allowed any time.
+```
+
+Ihr Salt und Ihre Prüfwerte sehen anders aus, das Salt ist zufällig. Es dauert etwa
+eine Sekunde: Jeder Prüfwert ist absichtlich langsam zu berechnen.
+
+- `s` ist das Salt. Es ist öffentlich. Notieren Sie es, wenn Sie den Eintrag später mit `--salt` erneuern wollen.
+- `f` ist der Anfang des Hashs Ihrer aktuellen Datei. Daran sieht ein Partner, ob er Ihre aktuelle Datei in der Hand hat. Lassen Sie es mit `--no-current` weg, wenn Sie den Eintrag nicht mit jeder neuen Datei erneuern.
+- Ohne weitere Angabe enthält der Eintrag `iban`, `vat` und `tax`. Andere wählen Sie mit `--fields`, etwa `--fields iban,vat,peppol,mail`, oder `--fields all`. Die Felder: `iban`, `vat` (USt-IdNr.), `tax` (Steuernummer), `bid` (Wirtschafts-Identifikationsnummer), `reg` (Registernummer), `peppol`, `leitweg`, `cid` (Gläubiger-ID) und `mail` (Ihre Rechnungspostfächer).
+- Die Domain ist `trust.domain` Ihrer Datei; eine andere geben Sie mit `--domain` an.
+
+**Datenschutz.** Das Salt ist öffentlich, also kann jeder Vermutungen gegen den
+Eintrag prüfen. Ihre geschäftliche IBAN, USt-IdNr. und Steuernummer stehen auf jeder
+Rechnung, die Sie schreiben; der Eintrag verrät darüber wenig Neues. Ein privates Konto
+ist etwas anderes: Wenn Sie als Einzelunternehmer von einem privaten Konto aus
+abrechnen, lassen Sie `iban` weg (`--fields vat,tax`). Das Werkzeug warnt, wenn eine
+Datei keinen Registereintrag hat. Unter `mail` gehören nur Funktionspostfächer
+(`rechnung@...`).
+
+### Im DNS-Menü Ihres Anbieters setzen
+
+Legen Sie einen TXT-Eintrag an. Die meisten Oberflächen fragen drei Dinge:
+
+| Feld | Was Sie eintragen |
+|---|---|
+| Typ | `TXT` |
+| Name, Host oder Subdomain | `_bix-digest` (die Domain hängt die Oberfläche selbst an; zeigt sie den vollen Namen, dann `_bix-digest.muster-gmbh.example`) |
+| Wert, Inhalt oder Text | Den Text zwischen den Anführungszeichen: `v=BIX1D; s=...; f=...; iban=...; vat=...; tax=...` |
+| TTL | `3600` (eine Stunde) oder die Vorgabe des Anbieters |
+
+Hinweise zu verbreiteten Oberflächen:
+
+- **Cloudflare:** DNS, Records, Add record. Typ TXT, Name `_bix-digest`, Content der Text ohne Anführungszeichen. Lange Werte teilt Cloudflare selbst.
+- **IONOS, Strato, All-Inkl, Hetzner und die meisten Hosting-Oberflächen:** ein neuer TXT-Eintrag mit Host oder Präfix `_bix-digest` und dem Wert ohne Anführungszeichen.
+- **AWS Route 53:** Record name `_bix-digest`, Typ TXT, Wert mit den Anführungszeichen, genau wie das Werkzeug ihn ausgibt. Ein Wert über 255 Zeichen muss in den Teilen in Anführungszeichen bleiben, die das Werkzeug ausgibt.
+- **Eine Zonendatei (BIND, Knot, NSD):** die Zeile des Werkzeugs unverändert einfügen.
+
+Prüfen Sie dann von außen, wie ein Partner es tut:
+
+```
+$ bix digest-check muster-gmbh.example --iban "DE89 3704 0044 0532 0130 00"
+MATCH -- IBAN confirmed by DNS of muster-gmbh.example
+  dns       IBAN DE89370400440532013000: match
+  This says only that whoever controls the DNS of muster-gmbh.example publishes these values. Make sure muster-gmbh.example is your partner's domain.
+```
+
+(`dig TXT _bix-digest.muster-gmbh.example` zeigt den rohen Eintrag.) Unter diesem
+Namen darf genau ein Eintrag mit `v=BIX1D` stehen, nicht zwei.
+
+### Aktuell halten
+
+- **Neues Konto:** zuerst den neuen Eintrag veröffentlichen (beide Konten, solange beide genutzt werden), eine Stunde warten (die TTL), dann die neue Datei senden. Ein Partner, der die Datei vor dem Eintrag bekommt, sieht `iban-not-in-dns` und ruft Sie an.
+- **Neue Datei mit `f`:** `bix digest` mit `--salt` und Ihrem Salt ausführen und den Eintrag ersetzen.
+- **Jedes Konto, auf das Sie Zahlungen erbitten, gehört hinein.** Ein fehlendes Konto wird als nicht im DNS gemeldet.
+- **Neues Salt:** jederzeit erlaubt, mit `--new-salt`; den ganzen Eintrag ersetzen.
+- Wenn Sie den Eintrag nicht aktuell halten können, entfernen Sie ihn. Ein falscher Eintrag hält echte Zahlungen auf.
+- Signieren Sie Ihre DNS-Zone mit DNSSEC, wenn Ihr Anbieter es anbietet (oft ein Schalter). Ohne DNSSEC kann ein Eintrag in einem fremden Netz gefälscht werden.
+
+Was der Eintrag nicht tut: Er signiert Ihre Datei nicht, und er sagt einem Partner
+nicht, wer den Rest einer unsignierten Datei geschrieben hat. Die Software Ihres
+Partners zeigt "Unsigned, IBAN confirmed by DNS of muster-gmbh.example", nie "gültig".
+Wer Ihr DNS übernimmt, kann den Eintrag ändern, wie er Ihre Schlüssel ändern kann.
+
+## 9. Was Ihre Datei nicht beweist
 
 Sagen Sie das Ihren Partnern, statt sie mehr annehmen zu lassen:
 

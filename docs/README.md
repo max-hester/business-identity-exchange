@@ -1,6 +1,6 @@
 # BIX documentation
 
-Author: Max Hester. Status: Draft 1, 05.12.2026. Licence of this documentation: CC BY 4.0.
+Author: Max Hester. Status: Draft 1, 05.12.2026; DNS digest record 12.12.2026. Licence of this documentation: CC BY 4.0.
 
 BIX (Business Identity Exchange) is a small file that says who a company is, for the
 people and programs that invoice it or pay it. The file can be signed with a key that
@@ -22,7 +22,7 @@ This page tells you what to read, in which order. Deutsch: [docs/de/README.md](d
 1. [The one-pager](../papers/BIX-onepager.en.md).
 2. [Guide: receive and check a file](guide-receive.md): open it, check it, the four results, what to do when the bank account has changed, what you still do by hand.
 3. [The white paper](../papers/BIX-whitepaper.en.md): how BIX sits beside Verification of Payee, the e-invoice and the identity standards.
-4. [The specification](../spec/BIX-1.1.md), sections 3.10, 7, 8 and 11, if you set the rules for your accounts payable desk.
+4. [The specification](../spec/BIX-1.1.md), sections 3.10, 7, 8, 11 and 13 (the DNS digest record), if you set the rules for your accounts payable desk.
 
 ### You are a developer and implement the format
 
@@ -162,6 +162,14 @@ No certificate authority, no account, no fee, no registration with anybody. You 
 domain you control and one of two things: a web server that serves one small file over
 HTTPS (so it needs its ordinary TLS certificate), or the right to set one DNS TXT
 record. The signing key is made on your own computer.
+
+### Can a partner check my IBAN without any key?
+
+Yes, if you publish a DNS digest record (specification, section 13; guide-send,
+section 8). It holds short digests of your IBANs and other values at
+`_bix-digest.<your domain>`. A partner checks one value against it, from an unsigned
+file or from a plain PDF invoice. Its software shows "Unsigned, IBAN confirmed by DNS
+of your domain", never "valid": DNS confirms the value, not who wrote the file.
 
 ### Who can read the file?
 
