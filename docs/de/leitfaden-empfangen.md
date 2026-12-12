@@ -145,12 +145,38 @@ Neben dem Ergebnis kann das Werkzeug warnen (Spezifikation, Abschnitt 7.1):
 | `expired` | Der Tag `validUntil` der Datei ist vorbei. Bitten Sie um eine aktuelle. |
 | `declared-domain-differs` | Die Datei nennt eine Domain als ihre eigene, ist aber von einer anderen signiert. |
 | `domain-differs` | Die Website oder eine E-Mail-Adresse in der Datei liegt bei einem Host, der weder die Signaturdomain ist noch unter ihr noch über ihr liegt. |
+| `document-expired` | Eine Bescheinigung in `documents` ist über ihren Tag `validUntil` hinaus (BIX 1.1). Fordern Sie das aktuelle Papier an, bevor Sie sich darauf verlassen. |
+
+### Bescheinigungen und Papiere (BIX 1.1)
+
+Eine Datei der Version 1.1 kann die Papiere aufführen, die ein Geschäftspartner
+braucht: bei Bauleistungen in Deutschland die Freistellungsbescheinigung (§ 48b EStG),
+die Bescheinigung USt 1 TG und die Unbedenklichkeitsbescheinigungen der Krankenkassen
+und der Berufsgenossenschaft; für alle die Betriebshaftpflicht, einen VSME-Bericht und
+einen Vertrag zur Auftragsverarbeitung. `bix verify` zeigt sie an. Jeder Eintrag kann
+den SHA-256 der PDF tragen. Schickt der Partner die PDF, gleichen Sie sie ab:
+
+```
+$ bix match Mustermann-Bau-GmbH-306bd38e.bix examples/documents/freistellung-48b.pdf
+MATCH -- de-freistellung-48b, Finanzamt Musterstadt, FB-2026-004711, valid until 2028-12-31
+  The file lists this paper. It does not prove that the issuer made it: check the paper with the issuer.
+```
+
+Auf die letzte Zeile kommt es an. Eine aufgeführte Bescheinigung ist die eigene
+Aussage des Unternehmens, signiert wie der Rest der Datei. Sie beweist nicht, dass das
+Finanzamt, die Krankenkasse oder der Versicherer sie ausgestellt hat. Ohne gültige
+Freistellungsbescheinigung müssen Sie von einer Zahlung für Bauleistungen 15 %
+einbehalten (§ 48 EStG). Prüfen Sie sie also dort, wo das Gesetz es vorsieht: über die
+elektronische Abfrage beim Bundeszentralamt für Steuern (§ 48b Abs. 6 EStG). Die
+übrigen Papiere prüfen Sie beim Aussteller. Eine eingescannte oder neu gespeicherte
+Kopie hat einen anderen Hash; das beweist weder das eine noch das andere.
 
 ## 3. Datei aufbewahren
 
 Wenn Sie die Stammdaten eines Partners aus einer Datei übernehmen, bewahren Sie die
 Datei beim Partner auf. Bewahren Sie mindestens ihren Inhalts-Hash, ihre IBANs, ihre
-Revision sowie Domain und Schlüssel jeder Signatur auf, die gehalten hat. Die
+Revision, ihre Dokumentschlüssel (BIX 1.1) sowie Domain und Schlüssel jeder Signatur
+auf, die gehalten hat. Die
 Spezifikation verlangt das in Abschnitt 8, und der ganze Schutz vor einer geänderten
 Bankverbindung beruht darauf.
 
@@ -174,6 +200,7 @@ hat?
 |---|---|---|
 | `iban-changed-unproven` | Die Menge der IBANs weicht ab, und die neue Datei setzt die aufbewahrte nicht fort. | „Stop. Confirm by phone, on a number already known, before paying.“ Anhalten und vor der Zahlung telefonisch bestätigen lassen, unter einer bereits bekannten Nummer. |
 | `iban-changed` | Die Menge der IBANs weicht ab, und die neue Datei setzt die aufbewahrte fort. | „Tell the person.“ Den Menschen informieren. |
+| `document-keys-changed-unproven` | BIX 1.1: Die neue Datei nennt in `entity.powers` einen Schlüssel für Dokumentsignaturen, den die aufbewahrte nicht nennt, und setzt sie nicht fort. | Kein mit dem neuen Schlüssel signiertes Dokument annehmen, bis die Änderung auf einem bekannten Weg bestätigt ist. |
 | `signer-changed` | Die IBANs sind gleich, die aufbewahrte Datei war signiert, und die neue setzt sie nicht fort. | „Tell the person.“ |
 | `older-revision` | Die neue `revision` ist niedriger. | „Do not replace.“ Nicht ersetzen. |
 | `same-revision` | Die `revision` ist gleich und der Hash weicht ab. | Nur ein Hinweis. |
@@ -233,6 +260,8 @@ Vergleich unterscheidet die beiden. Mit Netz ist die gefälschte Datei außerdem
 
 BIX nimmt Ihnen Tipparbeit und eine Art von Fälschung ab. Dies bleibt bei Ihnen:
 
+- **Bescheinigungen beim Aussteller prüfen.** Eine Freistellungsbescheinigung, eine Unbedenklichkeitsbescheinigung oder eine Versicherung in der Datei ist die Aussage des Partners. Bestätigen kann sie die Behörde oder der Versicherer, nicht BIX.
+- **Vertretungsmacht.** `entity.powers` (BIX 1.1) ist die Aussage des Unternehmens. Ein Betragsrahmen für Geschäftsführer oder Prokuristen bindet Sie nach deutschem Recht nicht (§ 37 Abs. 2 GmbHG, § 50 Abs. 1 HGB); einer für eine Handlungsvollmacht kann es (§ 54 Abs. 3 HGB). Bei einem großen Auftrag prüfen Sie das Handelsregister.
 - **Die Domain kennen.** Eine Signatur zeigt, dass die Datei von demjenigen kommt, der den Schlüssel dieser Domain kontrolliert. Ob die Domain Ihrem Partner gehört, wissen nur Sie. Eine täuschend ähnliche Domain ergibt eine gültige, bestätigte Datei.
 - **Der Erstkontakt.** Für einen Partner, von dem Sie keine Datei aufbewahren, beweist eine signierte Datei nicht mehr als den Namen der Domain. Nutzen Sie Ihre üblichen Prüfungen bei der Neuanlage: Register, Prüfung der Umsatzsteuer-Identifikationsnummer, ein Anruf.
 - **Die Bankverbindung.** Keine Bank hat bestätigt, dass das Konto dem Unternehmen gehört. Die Empfängerüberprüfung Ihrer Bank (Verification of Payee) gleicht bei der Zahlung den Namen mit der IBAN ab. Nutzen Sie sie, und verzichten Sie bei neuen oder geänderten Konten nicht darauf. BIX und die Empfängerüberprüfung ergänzen sich.

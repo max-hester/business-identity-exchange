@@ -6,23 +6,25 @@ import { resolveTxt } from 'node:dns/promises'
 import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import {
-  BIX_VERSION,
   compare,
   dnsRecord,
   fileName,
   heldOf,
   keysFile,
+  matchDocument,
   newKey,
   parse,
   payloadHash,
   readDnsRecords,
   readKeysFile,
   serialize,
+  sha256Hex,
   sign,
   timestamp,
   validate,
   vcard,
   verify,
+  versionFor,
   type BixFile,
   type BixPayload,
   type Problem,
@@ -30,7 +32,7 @@ import {
 } from './bix.ts'
 import { attachBix, extractBix } from './pdf.ts'
 
-const HELP = `bix -- Business Identity Exchange 1.0
+const HELP = `bix -- Business Identity Exchange 1.1 (reads 1.0 and 1.1)
 
   bix new [--from draft.json] [--out dir]     make a .bix (asks questions without --from)
   bix revise old.bix --from draft.json        next revision, linked to the old one
@@ -44,6 +46,10 @@ const HELP = `bix -- Business Identity Exchange 1.0
   bix attach file.bix in.pdf [--out out.pdf]  put the file into a PDF (default: in.bix.pdf)
   bix extract in.pdf [--out dir]              take .bix files out of a PDF
   bix vcard file.bix [--out file.vcf]         export a vCard for address books
+  bix sha256 paper.pdf                        print the hash to list a document under documents[]
+  bix match file.bix paper.pdf                say which listed document a PDF copy is
+
+A file is written as version 1.1 only if it uses a member that 1.1 adds; else as 1.0.
 
 verify ends with 0 = signed and confirmed by the domain, 1 = invalid or malformed,
 2 = signed but the key could not be looked up, 3 = unsigned.`
@@ -188,6 +194,9 @@ async function ask(): Promise<BixPayload> {
     const website = await q('Website (https://...)')
     const email = await q('General e-mail')
     const phone = await q('Phone (+49 ...)')
+    const mobile = await q('Mobile phone (+49 ...)')
+    const termsDays = await q('Payment term in days')
+    const skonto = await q('Early-payment discount: percent and days, such as 2 10')
     const domain = (await q('Your domain for signing (firma.de)')).toLowerCase()
     const some = <T extends object>(o: T): T | undefined => {
       const kept = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== undefined))
@@ -205,9 +214,17 @@ async function ask(): Promise<BixPayload> {
     }
     const receive = some({ email: invoiceMail, leitwegId })
     if (receive) payload.einvoice = { receive }
-    if (iban) payload.payment = { accounts: [{ iban, ...some({ bic, bank }), holder: name, default: true }] }
-    const channels = some({ website, email, phone })
-    if (channels) payload.channels = channels
+    const payment: NonNullable<BixPayload['payment']> = {}
+    if (iban) payment.accounts = [{ iban, ...some({ bic, bank }), holder: name, default: true }]
+    if (/^\d+$/.test(termsDays)) payment.termsDays = +termsDays
+    const sk = /^(\d+(?:[.,]\d{1,2})?)\s*%?\s+(\d+)$/.exec(skonto)
+    if (sk) payment.discounts = [{ percent: sk[1].replace(',', '.'), days: +sk[2] }]
+    else if (skonto) warn(`  "${skonto}" is not "percent days"; no discount written.`)
+    if (Object.keys(payment).length) payload.payment = payment
+    const channels: BixPayload['channels'] = some({ website, email, phone }) ?? {}
+    if (mobile && phone) channels.phones = [{ value: mobile, label: 'mobile' }]
+    else if (mobile) channels.phone = mobile
+    if (Object.keys(channels).length) payload.channels = channels
     if (domain) payload.trust = { domain }
     return payload
   } finally {
@@ -223,7 +240,7 @@ function payloadFrom(path: string): BixPayload {
 async function cmdNew(a: Args): Promise<number> {
   const from = text(a.opt.from)
   const payload = from ? payloadFrom(from) : await ask()
-  const file: BixFile = { bix: BIX_VERSION, payload }
+  const file: BixFile = { bix: versionFor(payload), payload }
   const problems = validate(file)
   if (problems.length) {
     warn('Not written. The data has problems:')
@@ -240,7 +257,7 @@ async function cmdRevise(a: Args): Promise<number> {
   const old = (await readBix(a.rest[0])).file
   const draft = payloadFrom(from)
   const payload: BixPayload = { ...draft, meta: { ...draft.meta, issued: today(), revision: old.payload.meta.revision + 1, supersedes: payloadHash(old.payload) } }
-  const file: BixFile = { bix: BIX_VERSION, payload }
+  const file: BixFile = { bix: versionFor(payload), payload }
   const problems = validate(file)
   if (problems.length) {
     warn('Not written. The data has problems:')
@@ -344,6 +361,8 @@ async function cmdVerify(a: Args): Promise<number> {
     say(`  revision  ${file.payload.meta.revision}, issued ${file.payload.meta.issued}`)
     say(`  hash      ${v.hash}`)
     for (const s of v.signatures) say(`  signature ${s.domain} (key ${s.kid}): ${s.result} -- ${REASON_TEXT[s.reason]}`)
+    for (const d of file.payload.documents ?? [])
+      say(`  document  ${[d.type, d.issuer, d.number, d.validUntil && `valid until ${d.validUntil}`].filter(Boolean).join(', ')}${d.hash ? ` (hash ${d.hash.slice(0, 8)})` : ''}`)
     for (const n of notes) say(`  note      ${n}`)
     for (const w of warnings) say(`  WARNING   ${w.text}`)
     const expected = fileName(file.payload)
@@ -377,6 +396,25 @@ async function cmdExtract(a: Args): Promise<number> {
   return 0
 }
 
+async function cmdMatch(a: Args): Promise<number> {
+  const [bixPath, paper] = a.rest
+  if (!bixPath || !paper) throw new Error('usage: bix match file.bix paper.pdf')
+  const { file, problems } = await readBix(bixPath)
+  if (problems.length) {
+    warn('The file has problems:')
+    listProblems(problems)
+    return 1
+  }
+  const found = matchDocument(file.payload, readFileSync(paper))
+  if (!found.length) {
+    say(`NO MATCH -- no document in ${basename(bixPath)} has the hash ${sha256Hex(readFileSync(paper))}`)
+    return 1
+  }
+  for (const d of found) say(`MATCH -- ${[d.type, d.issuer, d.number, d.validUntil && `valid until ${d.validUntil}`].filter(Boolean).join(', ')}`)
+  say('  The file lists this paper. It does not prove that the issuer made it: check the paper with the issuer.')
+  return 0
+}
+
 export async function main(argv: string[]): Promise<number> {
   try {
     const [cmd, ...more] = argv
@@ -393,6 +431,12 @@ export async function main(argv: string[]): Promise<number> {
     if (cmd === 'verify') return await cmdVerify(a)
     if (cmd === 'attach') return await cmdAttach(a)
     if (cmd === 'extract') return await cmdExtract(a)
+    if (cmd === 'sha256') {
+      if (!a.rest[0]) throw new Error('usage: bix sha256 paper.pdf')
+      say(sha256Hex(readFileSync(a.rest[0])))
+      return 0
+    }
+    if (cmd === 'match') return await cmdMatch(a)
     if (cmd === 'hash' || cmd === 'name' || cmd === 'vcard') {
       if (!a.rest[0]) throw new Error(`usage: bix ${cmd} file.bix`)
       const { file } = await readBix(a.rest[0])

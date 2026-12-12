@@ -16,7 +16,7 @@ Diese Seite sagt Ihnen, was Sie in welcher Reihenfolge lesen. English:
 
 1. [Die Kurzübersicht](../../papers/BIX-onepager.de.md): was die Datei ist und was nicht.
 2. [Leitfaden: die eigene Datei weitergeben](leitfaden-senden.md): erstellen, signieren, Schlüssel veröffentlichen, an E-Mail und PDF anhängen, Schlüssel wechseln, Bankverbindung ändern.
-3. [Die Beispiele](../../examples/): eine GmbH, eine Einzelunternehmerin und eine Stadt, zum Abschreiben. Die Entwürfe liegen in [examples/src](../../examples/src/).
+3. [Die Beispiele](../../examples/): eine GmbH, eine Einzelunternehmerin, eine Stadt und ein Bauunternehmen mit seinen Bescheinigungen, zum Abschreiben. Die Entwürfe liegen in [examples/src](../../examples/src/).
 4. Die Fragen und Antworten unten, vor allem „Was beweist eine Signatur nicht?“.
 
 ### Sie sind ein Unternehmen oder ein Programm, das eine Datei empfängt
@@ -24,14 +24,14 @@ Diese Seite sagt Ihnen, was Sie in welcher Reihenfolge lesen. English:
 1. [Die Kurzübersicht](../../papers/BIX-onepager.de.md).
 2. [Leitfaden: eine Datei empfangen und prüfen](leitfaden-empfangen.md): öffnen, prüfen, die vier Ergebnisse, was bei geänderter Bankverbindung zu tun ist, was Sie weiter von Hand tun.
 3. [Das Whitepaper](../../papers/BIX-whitepaper.de.md): wie BIX neben der Empfängerüberprüfung der Banken, der E-Rechnung und den Identitätsstandards steht.
-4. [Die Spezifikation](../../spec/BIX-1.0.md), Abschnitte 7, 8 und 11, wenn Sie die Regeln für Ihre Kreditorenbuchhaltung festlegen. Die Spezifikation ist englisch.
+4. [Die Spezifikation](../../spec/BIX-1.1.md), Abschnitte 3.10, 7, 8 und 11, wenn Sie die Regeln für Ihre Kreditorenbuchhaltung festlegen. Die Spezifikation ist englisch.
 
 ### Sie entwickeln Software und setzen das Format um
 
-1. [Die Spezifikation](../../spec/BIX-1.0.md), ganz. Sie ist kurz.
-2. [Das JSON Schema](../../spec/bix-1.0.schema.json) und [die Feldzuordnung](../../spec/mapping.md) zu EN 16931 und vCard.
+1. [Die Spezifikation](../../spec/BIX-1.1.md), ganz. Sie ist kurz. Version 1.1 behält alles aus [1.0](../../spec/BIX-1.0.md) und ergänzt optionale Felder.
+2. [Die JSON Schemas](../../spec/bix-1.1.schema.json) ([1.0](../../spec/bix-1.0.schema.json)) und [die Feldzuordnung](../../spec/mapping.md) zu EN 16931 und vCard.
 3. [Guide: implement BIX](../guide-implement.md): kanonisches JSON, Hash, Signatur, Schlüsselabruf, die Regel der Kontinuität, Testvektoren, Prüfliste. Dieser Leitfaden liegt nur auf Englisch vor.
-4. [Das Referenzwerkzeug](../../tool/) in TypeScript, [die Testvektoren](../../test/vectors.json) und [die zweite Umsetzung in Python](../../test/check_vectors.py).
+4. [Das Referenzwerkzeug](../../tool/) in TypeScript, [die Testvektoren](../../test/vectors.json), [die Fälle zur Wohlgeformtheit](../../test/well-formed.json) und [die zweite Umsetzung in Python](../../test/check_vectors.py).
 
 ### Alle Dokumente
 
@@ -45,8 +45,9 @@ Diese Seite sagt Ihnen, was Sie in welcher Reihenfolge lesen. English:
 | [Leitfaden: eine Datei empfangen und prüfen](leitfaden-empfangen.md) | Unternehmen, Kreditorenbuchhaltung | Deutsch |
 | [Guide: implement BIX](../guide-implement.md) | Entwickler | nur Englisch |
 | [Documentation in English](../README.md) | Alle | Englisch |
-| [Spezifikation BIX 1.0](../../spec/BIX-1.0.md) | Entwickler, Prüfer | Englisch |
-| [JSON Schema](../../spec/bix-1.0.schema.json) | Entwickler | ohne |
+| [Spezifikation BIX 1.1](../../spec/BIX-1.1.md) | Entwickler, Prüfer | Englisch |
+| [Spezifikation BIX 1.0](../../spec/BIX-1.0.md) | Dieselben; 1.1 behält alles daraus | Englisch |
+| [JSON Schema 1.1](../../spec/bix-1.1.schema.json), [1.0](../../spec/bix-1.0.schema.json) | Entwickler | ohne |
 | [Feldzuordnung](../../spec/mapping.md) | Entwickler, E-Rechnung | Englisch |
 | [Beispiele](../../examples/) | Alle | ohne |
 | [Referenzwerkzeug](../../tool/) und [Tests](../../test/) | Entwickler | ohne |
@@ -98,6 +99,24 @@ so, wie die Spezifikation sie schreibt, also auf Englisch. So finden Sie sie in 
 Programm wieder.
 
 ## Fragen und Antworten
+
+### Was ist neu in 1.1?
+
+Nur optionale Felder. Ein Leser für 1.0 liest jede Datei der Version 1.1 weiter und
+erhält denselben Hash.
+
+| Feld | Was es enthält |
+|---|---|
+| `channels.phones`, `channels.emails`, dasselbe in `contacts` | Weitere Nummern und Adressen mit einer Bezeichnung (`mobile`, `fax`, `invoices`, freier Text). Die Einzelangabe bleibt die Hauptnummer und ist Pflicht, sobald es eine Liste gibt. |
+| `documents` | Bescheinigungen, die ein Partner braucht: Freistellungsbescheinigung nach § 48b EStG, USt 1 TG, Unbedenklichkeitsbescheinigungen von Krankenkasse und Berufsgenossenschaft, Betriebshaftpflicht, VSME-Bericht, Vertrag zur Auftragsverarbeitung. Jeweils mit Aussteller, Nummer, Gültigkeit und dem SHA-256 der PDF. |
+| `payment.discounts`, `payment.methods` | Skonto als Prozent und Tage; die angenommenen Zahlungswege. |
+| `einvoice.receive.orders` | Ob eine Bestellnummer Pflicht ist, welche Referenzen (nach BT-Nummer der EN 16931) jede Rechnung tragen muss, und wie Bestellungen zu den Lieferanten kommen. |
+| `places` | Lieferadressen, Baustellen und Büros, mit GLN und Annahmezeiten. |
+| `entity.powers` | Einzel- oder Gesamtvertretung, Prokura, ein Betragsrahmen und Schlüssel für Dokumentsignaturen. |
+
+Eine aufgeführte Bescheinigung ist die eigene Aussage des Unternehmens. Sie beweist
+nicht, dass die Behörde sie ausgestellt hat. Prüfen Sie das Papier wie bisher beim
+Aussteller; BIX sagt Ihnen nur, welche PDF das Unternehmen selbst aufgeführt hat.
 
 ### Warum keine vCard?
 

@@ -1,4 +1,4 @@
-# BIX 1.0 field mapping
+# BIX 1.0 and 1.1 field mapping
 
 How each BIX member maps to the European e-invoice standard EN 16931 and to
 vCard 4.0 (RFC 6350).
@@ -42,6 +42,17 @@ gets. So most members map to two business terms (BT): one for each side.
 
 If both `leitwegId` and `buyerReference` are set, `buyerReference` goes into BT-10.
 
+### Purchase order rules (1.1)
+
+| BIX | EN 16931 as seller | EN 16931 as buyer | vCard 4.0 |
+|---|---|---|---|
+| `einvoice.receive.orders.numberRequired` | -- | BT-13 Purchase order reference must be filled | -- |
+| `einvoice.receive.orders.references[]` | -- | each names a business term the invoice must fill, such as BT-10, BT-11, BT-12, BT-13, BT-14, BT-19 | -- |
+| `einvoice.receive.orders.via`, `.url` | -- | -- | -- |
+
+These are rules for the seller who writes an invoice to the company. A seller's
+software can check them before it sends the invoice.
+
 ## Payment
 
 | BIX | EN 16931 as seller | vCard 4.0 |
@@ -51,6 +62,11 @@ If both `leitwegId` and `buyerReference` are set, `buyerReference` goes into BT-
 | `payment.accounts[].bic` | BT-86 Payment service provider identifier | `NOTE` |
 | `payment.creditorId` | BT-90 Bank assigned creditor identifier | -- |
 | `payment.termsDays` | basis for BT-9 Payment due date and BT-20 Payment terms | -- |
+| `payment.discounts[]` (1.1) | BT-20 Payment terms. In an XRechnung, one line per entry in the structured form `#SKONTO#TAGE=14#PROZENT=2.00#` | -- |
+| `payment.methods[]` (1.1) | BT-81 Payment means type code (UNTDID 4461): `sepa-credit-transfer` 58, `sepa-direct-debit` 59, `epc-qr` 58, `card` 48, `paypal` 68 | -- |
+
+EN 16931 has no separate business term for an early-payment discount. The percentage
+is written with two decimals in the XRechnung form; `"2"` becomes `2.00`.
 
 The buyer side has no bank terms, except the debited account BT-91 for direct
 debits, which a company gives in a mandate, not in a BIX file.
@@ -65,14 +81,46 @@ debits, which a company gives in a mandate, not in a BIX file.
 | contact with role `payables`, else `purchasing`: `name` | -- | BT-56 Buyer contact point | -- |
 | the same: `phone` | -- | BT-57 | -- |
 | the same: `email` | -- | BT-58 | -- |
-| `channels.phone` | BT-42 if no contact fits | BT-57 if no contact fits | `TEL` |
+| `channels.phone` | BT-42 if no contact fits | BT-57 if no contact fits | `TEL` (with `PREF=1` if `phones` is set) |
 | `channels.fax` | -- | -- | `TEL;TYPE=fax` |
 | `channels.website` | -- | -- | `URL` |
+| `channels.phones[]` (1.1) | -- | -- | `TEL`; `TYPE=work,cell` for the label `mobile`, `TYPE=work,fax` for `fax`, else `TYPE=work,voice` |
+| `channels.emails[]` (1.1) | -- | -- | `EMAIL;TYPE=work` |
+| `contacts[].phones[]`, `contacts[].emails[]` (1.1) | -- | -- | -- |
+
+EN 16931 has one phone and one mail per contact point. The primary (`phone`,
+`email`) goes there; the lists do not.
+
+## Places (1.1)
+
+| BIX | EN 16931 as seller | EN 16931 as buyer | vCard 4.0 |
+|---|---|---|---|
+| place with role `delivery`: `name` | -- | BT-70 Deliver to party name | -- |
+| the same: `gln` | -- | BT-71 Deliver to location identifier, scheme (BT-71-1) `0088` | -- |
+| the same: `address.line1`, `line2`, `line3` | -- | BT-75, BT-76, BT-165 | -- |
+| the same: `address.city`, `postCode`, `subdivision`, `country` | -- | BT-77, BT-78, BT-79, BT-80 | -- |
+| place with another role, `hours`, `note` | -- | -- | -- |
+
+A buyer with several delivery places tells the seller which one an order is for; the
+seller copies that place into BG-13 Delivery information and BG-15 Deliver to address.
+
+## Documents (1.1)
+
+| BIX | EN 16931 as seller | EN 16931 as buyer | vCard 4.0 |
+|---|---|---|---|
+| `documents[]`, when the seller attaches the paper to an invoice: `number` | BT-122 Supporting document reference | -- | -- |
+| the same: `type` and `issuer` | BT-123 Supporting document description | -- | -- |
+| the same: `url` | BT-124 External document location | -- | -- |
+| the same: the PDF itself | BT-125 Attached document | -- | -- |
+
+A § 48b certificate attached to a construction invoice is the usual case. The
+receiver can compare the SHA-256 of the attached PDF with `hash`.
 
 ## Not in an invoice
 
 `meta`, `trust`, `ext`, `einvoice.send`, `einvoice.receive.note`,
-`entity.representatives` and the other contact roles have no place in EN 16931.
+`entity.representatives`, `entity.powers` (1.1) and the other contact roles have no
+place in EN 16931.
 They are for the people and programs that set the relationship up.
 
 The vCard export also writes the content hash into the note (`BIX: <hash>`), so an

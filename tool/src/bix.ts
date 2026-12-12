@@ -1,15 +1,19 @@
-// BIX 1.0 -- Business Identity Exchange. The pure core of the reference implementation:
+// BIX 1.1 -- Business Identity Exchange. The pure core of the reference implementation:
 // canonical form, hash, file name, schema check, signing, verification, version comparison and
 // the vCard export. No file access, no network and no platform crypto here, so the same file
 // runs in Node, in a browser and on a phone. Files, DNS and HTTPS live in cli.ts.
 //
-// The normative text is spec/BIX-1.0.md. Where this file and the spec disagree, the spec wins
-// and this file has a bug.
+// The normative text is spec/BIX-1.1.md, which keeps every rule of spec/BIX-1.0.md. Where this
+// file and the spec disagree, the spec wins and this file has a bug.
 
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 
-export const BIX_VERSION = '1.0'
+/** The highest version this tool reads and writes. */
+export const BIX_VERSION = '1.1'
+/** The versions this tool knows by their own rules. A later 1.x is read by the rules of 1.1. */
+export const BIX_VERSIONS = ['1.0', '1.1'] as const
+export type BixVersion = (typeof BIX_VERSIONS)[number]
 export const BIX_EXTENSION = '.bix'
 /** Provisional: a vendor-tree name until a media type is registered. */
 export const BIX_MEDIA_TYPE = 'application/vnd.taktwert.bix+json'
@@ -42,6 +46,67 @@ export interface BixEntity {
   legalNotice?: string
   representatives?: string[]
   ids?: { scheme: string; id: string }[]
+  /** 1.1: what each representative may do. */
+  powers?: BixPower[]
+}
+
+/** 1.1: a phone number or e-mail address with an optional label such as mobile, office, fax, invoices. */
+export interface BixLabelled {
+  value: string
+  label?: string
+}
+
+/** 1.1: an amount as a decimal text with at most two decimals, and its currency. */
+export interface BixMoney {
+  amount: string
+  currency: string
+}
+
+/** 1.1: a public key for document signatures, encoded like a domain key. */
+export interface BixDocumentKey {
+  alg: 'Ed25519'
+  kid: string
+  key: string
+  from?: string
+  until?: string
+}
+
+/** 1.1: the power of one representative to act for the company. */
+export interface BixPower {
+  name: string
+  /** Known: director, prokura, agent. */
+  capacity?: string
+  /** Known: sole, joint. */
+  scope?: string
+  limit?: BixMoney
+  keys?: BixDocumentKey[]
+  note?: string
+}
+
+/** 1.1: a certificate or paper a business partner needs. */
+export interface BixDocument {
+  type: string
+  issuer?: string
+  number?: string
+  validFrom?: string
+  validUntil?: string
+  /** SHA-256 of the PDF, 64 lower-case hex digits. */
+  hash?: string
+  url?: string
+  coverage?: BixMoney
+  serverCountries?: string[]
+  note?: string
+}
+
+/** 1.1: a site of the company: delivery, billing, site, office. */
+export interface BixPlace {
+  role: string
+  name?: string
+  address: BixAddress
+  gln?: string
+  /** OpenStreetMap opening_hours syntax, local time of the place. */
+  hours?: string
+  note?: string
 }
 
 export interface BixAccount {
@@ -62,19 +127,31 @@ export interface BixContact {
   email?: string
   phone?: string
   languages?: string[]
+  phones?: BixLabelled[]
+  emails?: BixLabelled[]
 }
 
 export interface BixPayload {
   meta: { issued: string; revision: number; validUntil?: string; supersedes?: string; language?: string }
   entity: BixEntity
   einvoice?: {
-    receive?: { formats?: string[]; email?: string; peppolId?: string; leitwegId?: string; buyerReference?: string; note?: string }
+    receive?: {
+      formats?: string[]
+      email?: string
+      peppolId?: string
+      leitwegId?: string
+      buyerReference?: string
+      note?: string
+      orders?: { numberRequired?: boolean; references?: string[]; via?: string[]; url?: string }
+    }
     send?: { formats?: string[] }
   }
-  payment?: { accounts?: BixAccount[]; creditorId?: string; termsDays?: number }
+  payment?: { accounts?: BixAccount[]; creditorId?: string; termsDays?: number; discounts?: { percent: string; days: number }[]; methods?: string[] }
   contacts?: BixContact[]
-  channels?: { website?: string; email?: string; phone?: string; fax?: string }
+  channels?: { website?: string; email?: string; phone?: string; fax?: string; phones?: BixLabelled[]; emails?: BixLabelled[] }
   trust?: { domain?: string; evidence?: { type: string; url?: string; id?: string }[] }
+  documents?: BixDocument[]
+  places?: BixPlace[]
   ext?: Record<string, unknown>
 }
 
@@ -176,6 +253,17 @@ export function canonical(v: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(',')}}`
 }
 
+/** SHA-256 of any bytes, 64 lower-case hex digits: the form of documents[].hash. */
+export function sha256Hex(bytes: Uint8Array): string {
+  return hex(sha256(bytes))
+}
+
+/** The listed documents whose hash is the SHA-256 of these bytes. Says only that the file lists them. */
+export function matchDocument(payload: BixPayload, bytes: Uint8Array): BixDocument[] {
+  const h = sha256Hex(bytes)
+  return (payload.documents ?? []).filter((d) => d.hash === h)
+}
+
 /** The content hash: SHA-256 over the canonical payload, 64 lower-case hex digits. */
 export function payloadHash(payload: BixPayload): string {
   return hex(sha256(utf8.encode(canonical(payload))))
@@ -200,7 +288,9 @@ export function fileName(payload: BixPayload): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Schema. This object is the source of spec/bix-1.0.schema.json (tool/scripts/make-spec-files.ts).
+// Schemas. These objects are the source of spec/bix-1.0.schema.json and spec/bix-1.1.schema.json
+// (tool/scripts/make-spec-files.ts). The 1.0 schema is frozen: it must stay byte for byte as
+// published. 1.1 is the 1.0 schema plus optional members, never a change to an old one.
 
 type Schema = { [k: string]: unknown }
 const str = (maxLength: number, more: Schema = {}): Schema => ({ type: 'string', minLength: 1, maxLength, ...more })
@@ -208,14 +298,14 @@ const obj = (required: string[], properties: Record<string, Schema>, more: Schem
 const list = (items: Schema, maxItems: number): Schema => ({ type: 'array', items, minItems: 1, maxItems })
 const ref = (name: string): Schema => ({ $ref: `#/$defs/${name}` })
 
-export const BIX_SCHEMA: Schema = {
+export const BIX_SCHEMA_1_0: Schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'urn:bix:1.0:schema',
   title: 'BIX 1.0 -- Business Identity Exchange',
   ...obj(
     ['bix', 'payload'],
     {
-      bix: { type: 'string', const: BIX_VERSION },
+      bix: { type: 'string', const: '1.0' },
       payload: ref('payload'),
       signatures: { type: 'array', items: ref('signature'), maxItems: 16 },
     },
@@ -315,11 +405,74 @@ export const BIX_SCHEMA: Schema = {
   },
 }
 
-/** A checker for the part of JSON Schema that BIX_SCHEMA uses. The tests hold it against Ajv. */
-function checkSchema(v: unknown, s: Schema, path: string, out: Problem[]): void {
+const TOKEN = { type: 'string', maxLength: 40, pattern: '^[a-z0-9]+([.-][a-z0-9]+)*$' }
+
+/** The 1.1 schema: the 1.0 schema with the members 1.1 adds. All of them are optional. */
+function schema11(): Schema {
+  const s = structuredClone(BIX_SCHEMA_1_0) as any
+  s.$id = 'urn:bix:1.1:schema'
+  s.title = 'BIX 1.1 -- Business Identity Exchange'
+  s.properties.bix = { type: 'string', const: '1.1' }
+  const d = s.$defs
+  Object.assign(d, {
+    token: TOKEN,
+    amount: { type: 'string', maxLength: 18, pattern: '^(0|[1-9][0-9]{0,14})(\\.[0-9]{1,2})?$' },
+    money: obj(['amount', 'currency'], { amount: ref('amount'), currency: ref('currency') }),
+    percent: { type: 'string', pattern: '^(0\\.(0[1-9]|[1-9][0-9]?)|[1-9][0-9]?(\\.[0-9]{1,2})?)$' },
+    labelledPhone: obj(['value'], { value: ref('phone'), label: str(40) }),
+    labelledEmail: obj(['value'], { value: ref('email'), label: str(40) }),
+    documentKey: obj(['alg', 'kid', 'key'], {
+      alg: { type: 'string', const: 'Ed25519' },
+      kid: { type: 'string', pattern: '^[0-9a-f]{16}$' },
+      key: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
+      from: ref('date'),
+      until: ref('date'),
+    }),
+    power: obj(['name'], { name: str(200), capacity: ref('token'), scope: ref('token'), limit: ref('money'), keys: list(ref('documentKey'), 4), note: str(500) }),
+    document: obj(['type'], {
+      type: ref('token'),
+      issuer: str(200),
+      number: str(100),
+      validFrom: ref('date'),
+      validUntil: ref('date'),
+      hash: ref('hash'),
+      url: ref('url'),
+      coverage: ref('money'),
+      serverCountries: list(ref('country'), 30),
+      note: str(500),
+    }),
+    place: obj(['role', 'address'], { role: ref('token'), name: str(200), address: ref('address'), gln: { type: 'string', pattern: '^[0-9]{13}$' }, hours: str(255, { pattern: '^[^\\n\\r\\t]+$' }), note: str(500) }),
+  })
+  d.entity.properties.powers = list(ref('power'), 20)
+  d.contact.properties.phones = list(ref('labelledPhone'), 10)
+  d.contact.properties.emails = list(ref('labelledEmail'), 10)
+  const p = d.payload.properties
+  p.channels.properties.phones = list(ref('labelledPhone'), 10)
+  p.channels.properties.emails = list(ref('labelledEmail'), 10)
+  p.payment.properties.discounts = list(obj(['percent', 'days'], { percent: ref('percent'), days: { type: 'integer', minimum: 1, maximum: 365 } }), 5)
+  p.payment.properties.methods = list(ref('token'), 20)
+  p.einvoice.properties.receive.properties.orders = obj([], {
+    numberRequired: { type: 'boolean' },
+    references: list({ type: 'string', pattern: '^BT-[0-9]{1,3}$' }, 20),
+    via: list(ref('token'), 10),
+    url: ref('url'),
+  })
+  // documents and places go before ext, so the schema reads in the order of the spec.
+  const { ext, ...rest } = p
+  d.payload.properties = { ...rest, documents: list(ref('document'), 30), places: list(ref('place'), 50), ext }
+  return s
+}
+
+export const BIX_SCHEMA_1_1: Schema = schema11()
+/** The schema of the newest version. */
+export const BIX_SCHEMA = BIX_SCHEMA_1_1
+export const BIX_SCHEMAS: Record<BixVersion, Schema> = { '1.0': BIX_SCHEMA_1_0, '1.1': BIX_SCHEMA_1_1 }
+
+/** A checker for the part of JSON Schema that the BIX schemas use. The tests hold it against Ajv. */
+function checkSchema(v: unknown, s: Schema, path: string, out: Problem[], root: Schema, version: string): void {
   if (typeof s.$ref === 'string') {
     const name = s.$ref.slice('#/$defs/'.length)
-    return checkSchema(v, (BIX_SCHEMA.$defs as Record<string, Schema>)[name], path, out)
+    return checkSchema(v, (root.$defs as Record<string, Schema>)[name], path, out, root, version)
   }
   const fail = (message: string, unknown?: boolean): void => void out.push(unknown ? { path, message, unknown } : { path, message })
   const type = s.type as string | undefined
@@ -347,7 +500,7 @@ function checkSchema(v: unknown, s: Schema, path: string, out: Problem[]): void 
     if (!Array.isArray(v)) return fail('must be a list')
     if (typeof s.minItems === 'number' && v.length < s.minItems) fail('must not be an empty list')
     if (typeof s.maxItems === 'number' && v.length > s.maxItems) fail(`must have at most ${s.maxItems} entries`)
-    if (s.items) v.forEach((x, i) => checkSchema(x, s.items as Schema, `${path}[${i}]`, out))
+    if (s.items) v.forEach((x, i) => checkSchema(x, s.items as Schema, `${path}[${i}]`, out, root, version))
     return
   }
   if (type === 'object') {
@@ -358,8 +511,8 @@ function checkSchema(v: unknown, s: Schema, path: string, out: Problem[]): void 
     const names = s.propertyNames as Schema | undefined
     for (const k of Object.keys(o)) {
       const at = `${path}.${k}`
-      if (props[k]) checkSchema(o[k], props[k], at, out)
-      else if (s.additionalProperties === false) out.push({ path: at, message: 'is not a BIX 1.0 member', unknown: true })
+      if (props[k]) checkSchema(o[k], props[k], at, out, root, version)
+      else if (s.additionalProperties === false) out.push({ path: at, message: `is not a BIX ${version} member`, unknown: true })
       if (names && typeof names.pattern === 'string' && !new RegExp(names.pattern, 'u').test(k)) out.push({ path: at, message: 'must be named with a reverse domain prefix, such as de.example.field' })
     }
   }
@@ -394,21 +547,145 @@ function eachString(v: unknown, path: string, visit: (s: string, path: string) =
     }
 }
 
+/** The GS1 check digit of a GLN: weights 1 and 3 from the left over the first twelve digits, mod 10. */
+export function glnValid(gln: string): boolean {
+  if (!/^[0-9]{13}$/.test(gln)) return false
+  const sum = [...gln.slice(0, 12)].reduce((t, ch, i) => t + +ch * (i % 2 ? 3 : 1), 0)
+  return (10 - (sum % 10)) % 10 === +gln[12]
+}
+
+/** The minor version of a version text `1.n`, or -1 if it is not one. */
+function minorOf(v: unknown): number {
+  return typeof v === 'string' && /^1\.(0|[1-9][0-9]{0,3})$/.test(v) ? +v.slice(2) : -1
+}
+
+/** True if the payload uses a member that 1.1 adds. Such a payload is written as version 1.1. */
+export function uses11(p: BixPayload): boolean {
+  const c = p.channels
+  return !!(
+    p.documents ||
+    p.places ||
+    p.entity?.powers ||
+    c?.phones ||
+    c?.emails ||
+    p.payment?.discounts ||
+    p.payment?.methods ||
+    p.einvoice?.receive?.orders ||
+    (Array.isArray(p.contacts) && p.contacts.some((x) => x?.phones || x?.emails))
+  )
+}
+
+/** The version a writer puts into `bix`: 1.1 if a 1.1 member is used, else 1.0 (spec 1.1, section 1.1). */
+export function versionFor(p: BixPayload): BixVersion {
+  return uses11(p) ? '1.1' : '1.0'
+}
+
+const phoneKey = (s: unknown): string => (typeof s === 'string' ? s.replace(/[^+0-9]/g, '') : '')
+const mailKey = (s: unknown): string => (typeof s === 'string' ? s.toLowerCase() : '')
+const isList = (v: unknown): v is any[] => Array.isArray(v)
+
+/**
+ * The rule for a singular member and its list (spec 1.1, section 3.9): the list needs the singular,
+ * which is the primary; no value appears twice, neither in the list nor between singular and list.
+ */
+function checkLabelled(o: any, path: string, out: Problem[]): void {
+  if (!o || typeof o !== 'object') return
+  const pairs: [string, string[], (s: unknown) => string][] = [
+    ['phones', ['phone', 'fax'], phoneKey],
+    ['emails', ['email'], mailKey],
+  ]
+  for (const [list, singles, key] of pairs) {
+    if (!isList(o[list])) continue
+    if (o[singles[0]] === undefined) out.push({ path: `${path}.${list}`, message: `needs ${singles[0]}: the singular is the primary, the list holds the others` })
+    const seen = new Set(singles.map((k) => key(o[k])).filter(Boolean))
+    o[list].forEach((x: any, i: number) => {
+      const k = key(x?.value)
+      if (!k) return
+      if (seen.has(k)) out.push({ path: `${path}.${list}[${i}].value`, message: 'repeats an address given before' })
+      seen.add(k)
+    })
+  }
+}
+
+const isDate = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+
+/** The rules 1.1 adds that a schema cannot say. */
+function validate11(p: any, out: Problem[]): void {
+  const day = (d: unknown, path: string): void => {
+    if (isDate(d) && !realDate(d)) out.push({ path, message: 'is not a day in the calendar' })
+  }
+  const span = (o: any, from: string, until: string, path: string): void => {
+    day(o?.[from], `${path}.${from}`)
+    day(o?.[until], `${path}.${until}`)
+    if (isDate(o?.[from]) && isDate(o?.[until]) && o[until] < o[from]) out.push({ path: `${path}.${until}`, message: `is before ${from}` })
+  }
+  checkLabelled(p.channels, '$.payload.channels', out)
+  if (isList(p.contacts)) p.contacts.forEach((c: any, i: number) => checkLabelled(c, `$.payload.contacts[${i}]`, out))
+
+  if (isList(p.documents)) p.documents.forEach((d: any, i: number) => span(d, 'validFrom', 'validUntil', `$.payload.documents[${i}]`))
+
+  if (isList(p.places))
+    p.places.forEach((pl: any, i: number) => {
+      if (typeof pl?.gln === 'string' && /^[0-9]{13}$/.test(pl.gln) && !glnValid(pl.gln)) out.push({ path: `$.payload.places[${i}].gln`, message: 'fails the GLN check digit' })
+    })
+
+  const pay = p.payment
+  if (isList(pay?.discounts)) {
+    const days = new Set<number>()
+    pay.discounts.forEach((x: any, i: number) => {
+      if (typeof x?.days !== 'number') return
+      if (days.has(x.days)) out.push({ path: `$.payload.payment.discounts[${i}].days`, message: 'names the same number of days twice' })
+      days.add(x.days)
+      if (typeof pay.termsDays === 'number' && x.days > pay.termsDays) out.push({ path: `$.payload.payment.discounts[${i}].days`, message: 'is longer than the payment term termsDays' })
+    })
+  }
+
+  const e = p.entity
+  if (isList(e?.powers)) {
+    const reps = isList(e.representatives) ? e.representatives : []
+    const names = new Set<string>()
+    const keys = new Set<string>()
+    e.powers.forEach((w: any, i: number) => {
+      const at = `$.payload.entity.powers[${i}]`
+      if (typeof w?.name === 'string') {
+        if (!reps.includes(w.name)) out.push({ path: `${at}.name`, message: 'is not among entity.representatives' })
+        if (names.has(w.name)) out.push({ path: `${at}.name`, message: 'has a second entry' })
+        names.add(w.name)
+      }
+      if (isList(w?.keys))
+        w.keys.forEach((k: any, j: number) => {
+          span(k, 'from', 'until', `${at}.keys[${j}]`)
+          if (typeof k?.key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(k.key)) return
+          if (typeof k.kid === 'string' && k.kid !== keyId(unb64u(k.key))) out.push({ path: `${at}.keys[${j}].kid`, message: 'is not the key ID of key' })
+          if (keys.has(k.key)) out.push({ path: `${at}.keys[${j}].key`, message: 'is listed twice' })
+          keys.add(k.key)
+        })
+    })
+  }
+}
+
 /**
  * Everything wrong with a file as data: the schema, then the rules a schema cannot say (real
- * dates, the IBAN check digits, one default account, Unicode NFC, no fractions). An empty list
- * means the file is well formed. It says nothing about signatures; that is verify().
+ * dates, the IBAN check digits, one default account, Unicode NFC, no fractions, and the rules of
+ * 1.1). An empty list means the file is well formed. It says nothing about signatures; that is
+ * verify().
  *
- * A file of a later minor version (1.1, 1.2) is read by the 1.0 rules, and members this version
- * does not know are not reported.
+ * `reader` is the version whose rules are applied, 1.1 unless given. A file is checked by the
+ * rules of its own version, or of the reader's if the file is newer; then members the reader
+ * does not know are not reported. So validate(f, { reader: '1.0' }) is a 1.0 reader. A file of
+ * version 1.0 that uses a 1.1 member is not well formed: it must say 1.1.
  */
-export function validate(file: unknown): Problem[] {
+export function validate(file: unknown, opts: { reader?: BixVersion } = {}): Problem[] {
   const out: Problem[] = []
   const f = file as Partial<BixFile> | null
   if (f === null || typeof f !== 'object' || Array.isArray(f)) return [{ path: '$', message: 'must be a JSON object' }]
-  const later = typeof f.bix === 'string' && /^1\.[1-9][0-9]*$/.test(f.bix)
-  if (typeof f.bix === 'string' && !later && f.bix !== BIX_VERSION) return [{ path: '$.bix', message: `is version ${f.bix}; this reader knows 1.x` }]
-  checkSchema(later ? { ...f, bix: BIX_VERSION } : f, BIX_SCHEMA, '$', out)
+  const readerMinor = minorOf(opts.reader ?? BIX_VERSION)
+  const fileMinor = minorOf(f.bix)
+  if (typeof f.bix === 'string' && fileMinor < 0) return [{ path: '$.bix', message: `is version ${f.bix}; this reader knows 1.x` }]
+  const minor = fileMinor < 0 ? readerMinor : Math.min(fileMinor, readerMinor)
+  const version = `1.${minor}` as BixVersion
+  const later = fileMinor > minor
+  checkSchema(later ? { ...f, bix: version } : f, BIX_SCHEMAS[version], '$', out, BIX_SCHEMAS[version], version)
   const problems = later ? out.filter((p) => !p.unknown) : out
   const p = f.payload
   if (!p || typeof p !== 'object') return problems
@@ -434,6 +711,7 @@ export function validate(file: unknown): Problem[] {
   if (accounts.filter((a) => a?.default === true).length > 1) problems.push({ path: '$.payload.payment.accounts', message: 'has more than one default account' })
   const ibans = accounts.map((a) => a?.iban)
   if (new Set(ibans).size !== ibans.length) problems.push({ path: '$.payload.payment.accounts', message: 'lists the same IBAN twice' })
+  if (minor >= 1) validate11(p, problems)
   return problems
 }
 
@@ -574,7 +852,19 @@ export interface SignatureVerdict {
 }
 
 export interface Warning {
-  code: 'expired' | 'domain-differs' | 'declared-domain-differs' | 'iban-changed-unproven' | 'iban-changed' | 'signer-changed' | 'not-linked' | 'older-revision' | 'same-revision' | 'other-company'
+  code:
+    | 'expired'
+    | 'domain-differs'
+    | 'declared-domain-differs'
+    | 'document-expired'
+    | 'iban-changed-unproven'
+    | 'iban-changed'
+    | 'document-keys-changed-unproven'
+    | 'signer-changed'
+    | 'not-linked'
+    | 'older-revision'
+    | 'same-revision'
+    | 'other-company'
   text: string
 }
 
@@ -628,14 +918,18 @@ export function verify(file: BixFile, published: Record<string, PublishedKey[] |
   const signers = [...new Set((file.signatures ?? []).map((s) => s.domain))]
   if (signers.length) {
     if (p.trust?.domain && !signers.includes(p.trust.domain)) warnings.push({ code: 'declared-domain-differs', text: `The file names ${p.trust.domain} as its domain but is signed by ${signers.join(', ')}.` })
-    const hosts = new Set([hostOf(p.channels?.website), hostOf(p.channels?.email), hostOf(p.einvoice?.receive?.email), ...(p.contacts ?? []).map((c) => hostOf(c.email))].filter(Boolean))
+    const mails = [p.channels?.email, ...(p.channels?.emails ?? []).map((x) => x.value), p.einvoice?.receive?.email, ...(p.contacts ?? []).flatMap((c) => [c.email, ...(c.emails ?? []).map((x) => x.value)])]
+    const hosts = new Set([hostOf(p.channels?.website), ...mails.map(hostOf)].filter(Boolean))
     const strangers = [...hosts].filter((h) => !signers.some((d) => within(h, d)))
     if (strangers.length) warnings.push({ code: 'domain-differs', text: `Addresses in the file are at ${strangers.join(', ')}, which is not the signing domain ${signers.join(', ')}.` })
   }
+  for (const d of p.documents ?? [])
+    if (d.validUntil && today > d.validUntil) warnings.push({ code: 'document-expired', text: `The document ${d.type}${d.number ? ` ${d.number}` : ''} was valid until ${d.validUntil}.` })
   return { result, hash, signatures, warnings }
 }
 
 const ibansOf = (p: BixPayload): string[] => (p.payment?.accounts ?? []).map((a) => a.iban).sort()
+const documentKeysOf = (p: BixPayload): string[] => [...new Set((p.entity.powers ?? []).flatMap((w) => (w.keys ?? []).map((k) => k.key)))].sort()
 
 /**
  * What a receiver keeps of a file it took data from, to judge the next one (spec section 8).
@@ -649,6 +943,8 @@ export interface BixHeld {
   ibans: string[]
   /** "domain|key" of every signature that held. */
   signers: string[]
+  /** 1.1: the document-signing keys of entity.powers. Left out when there are none. */
+  documentKeys?: string[]
 }
 
 /** The record to keep of a file. */
@@ -661,6 +957,7 @@ export function heldOf(file: BixFile): BixHeld {
     ...(p.entity.vatId ? { vatId: p.entity.vatId } : {}),
     ibans: ibansOf(p),
     signers: (file.signatures ?? []).filter((s) => signatureHolds(file, s)).map((s) => `${s.domain}|${s.key}`),
+    ...(documentKeysOf(p).length ? { documentKeys: documentKeysOf(p) } : {}),
   }
 }
 
@@ -688,6 +985,8 @@ export function compare(held: BixHeld, incoming: BixFile, incomingVerdict: Verdi
   const changed = canonical(held.ibans) !== canonical(ibansOf(b))
   if (changed && !continuity && !(confirmedNow && !heldDomains.size)) out.push({ code: 'iban-changed-unproven', text: 'The bank details differ from the file you hold, and the new file is not signed by the same sender. Confirm the change by phone, on a number you already know, before you pay.' })
   else if (changed) out.push({ code: 'iban-changed', text: 'The bank details differ from the file you hold. The new file comes from the same signer.' })
+  const added = documentKeysOf(b).filter((k) => !(held.documentKeys ?? []).includes(k))
+  if (added.length && !continuity && !(confirmedNow && !heldDomains.size)) out.push({ code: 'document-keys-changed-unproven', text: 'The new file lists document-signing keys that the file you hold does not, and it is not signed by the same sender. Accept no document signed with these keys until the change is confirmed on a way you already know.' })
   if (!changed && heldDomains.size && !continuity) out.push({ code: 'signer-changed', text: 'The new file is not signed by the sender of the file you hold.' })
 
   if (b.meta.revision < held.revision) out.push({ code: 'older-revision', text: `The new file is revision ${b.meta.revision}; you hold revision ${held.revision}.` })
@@ -720,6 +1019,11 @@ function vFold(line: string): string {
   return out.join('\r\n ')
 }
 
+/** The vCard TYPE of a labelled phone number: the known labels mobile and fax, else a work voice line. */
+function telType(label: string | undefined): string {
+  return label === 'mobile' ? 'work,cell' : label === 'fax' ? 'work,fax' : 'work,voice'
+}
+
 /** The company as a vCard 4.0, for address books. */
 export function vcard(payload: BixPayload): string {
   const e = payload.entity
@@ -744,8 +1048,10 @@ export function vcard(payload: BixPayload): string {
     `FN:${vEscape(e.tradingName ?? e.name)}`,
     `ORG:${vEscape(e.name)}`,
     `ADR;TYPE=work:;${vEscape([a.line2, a.line3].filter(Boolean).join(', '))};${vEscape(a.line1)};${vEscape(a.city)};${vEscape(a.subdivision ?? '')};${vEscape(a.postCode ?? '')};${vEscape(a.country)}`,
-    ch.email && `EMAIL;TYPE=work:${vEscape(ch.email)}`,
-    ch.phone && `TEL;TYPE=work,voice;VALUE=uri:tel:${ch.phone.replace(/[^+0-9]/g, '')}`,
+    ch.email && `EMAIL;TYPE=work${ch.emails ? ';PREF=1' : ''}:${vEscape(ch.email)}`,
+    ...(ch.emails ?? []).map((x) => `EMAIL;TYPE=work:${vEscape(x.value)}`),
+    ch.phone && `TEL;TYPE=work,voice${ch.phones ? ';PREF=1' : ''};VALUE=uri:tel:${ch.phone.replace(/[^+0-9]/g, '')}`,
+    ...(ch.phones ?? []).map((x) => `TEL;TYPE=${telType(x.label)};VALUE=uri:tel:${x.value.replace(/[^+0-9]/g, '')}`),
     ch.fax && `TEL;TYPE=work,fax;VALUE=uri:tel:${ch.fax.replace(/[^+0-9]/g, '')}`,
     ch.website && `URL:${vEscape(ch.website)}`,
     `NOTE:${vEscape(note.join('\n'))}`,

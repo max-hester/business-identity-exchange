@@ -10,7 +10,8 @@ import { promisify } from 'node:util'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import pdfLib from 'pdf-lib'
 import {
-  BIX_SCHEMA,
+  BIX_SCHEMA_1_0,
+  BIX_SCHEMA_1_1,
   b64u,
   canonical,
   compare,
@@ -20,6 +21,7 @@ import {
   hex,
   ibanValid,
   keysFile,
+  matchDocument,
   nameSlug,
   newKey,
   parse,
@@ -34,6 +36,7 @@ import {
   validate,
   vcard,
   verify,
+  versionFor,
   type BixFile,
   type PublishedKey,
 } from '../tool/src/bix.ts'
@@ -46,10 +49,12 @@ const vectors = JSON.parse(read('test/vectors.json')) as {
   keys: { seedHex: string; public: string; kid: string }[]
   cases: { name: string; payload: BixFile['payload']; canonical: string; hash: string; fileName: string; signature: NonNullable<BixFile['signatures']>[number]; signedMessageHex: string }[]
 }
+const wellFormed = (JSON.parse(read('test/well-formed.json')) as { cases: { name: string; reader: '1.0' | '1.1'; file: BixFile; hash?: string; problem?: string }[] }).cases
 const unhex = (s: string): Uint8Array => Uint8Array.from(s.match(/../g)!.map((b) => parseInt(b, 16)))
 const KEY = newKey(unhex(vectors.keys[0].seedHex))
 const OTHER = newKey(unhex(vectors.keys[1].seedHex))
 const GMBH = 'Muster-GmbH-211df962.bix'
+const BAU = 'Mustermann-Bau-GmbH-306bd38e.bix'
 const published = (more: Partial<PublishedKey> = {}): Record<string, PublishedKey[]> => ({ 'muster-gmbh.example': [{ kid: KEY.kid, alg: 'Ed25519', key: KEY.public, from: '2026-12-01', ...more }] })
 const TODAY = '2026-12-06'
 
@@ -62,7 +67,7 @@ test('the test vectors are reproduced', () => {
     assert.equal(fileName(c.payload), c.fileName, c.name)
     assert.equal(hex(signedMessage(c.hash, c.signature)), c.signedMessageHex, c.name)
     const seed = vectors.keys.find((k) => k.kid === c.signature.kid)!.seedHex
-    const again = sign({ bix: '1.0', payload: c.payload }, { domain: c.signature.domain, privateKey: b64u(unhex(seed)), at: c.signature.at })
+    const again = sign({ bix: versionFor(c.payload), payload: c.payload }, { domain: c.signature.domain, privateKey: b64u(unhex(seed)), at: c.signature.at })
     assert.deepEqual(again.signatures, [c.signature], c.name)
   }
 })
@@ -98,27 +103,102 @@ test('IBAN check digits', () => {
   assert.ok(!ibanValid('DE89 3704 0044 0532 0130 00'))
 })
 
-test('every example is well formed, for this reader and for Ajv', () => {
+test('every example is well formed, for this reader, for a 1.0 reader and for Ajv', () => {
   const ajv = new Ajv2020({ allErrors: true, strict: true })
-  const schemaOnDisk = JSON.parse(read('spec/bix-1.0.schema.json'))
-  assert.deepEqual(schemaOnDisk, JSON.parse(JSON.stringify(BIX_SCHEMA)), 'run npm run build:spec')
-  const check = ajv.compile(schemaOnDisk)
+  const onDisk = { '1.0': JSON.parse(read('spec/bix-1.0.schema.json')), '1.1': JSON.parse(read('spec/bix-1.1.schema.json')) }
+  assert.equal(read('spec/bix-1.0.schema.json'), JSON.stringify(BIX_SCHEMA_1_0, null, 2) + '\n', 'the 1.0 schema is frozen')
+  assert.deepEqual(onDisk['1.1'], JSON.parse(JSON.stringify(BIX_SCHEMA_1_1)), 'run npm run build:spec')
+  const check = { '1.0': ajv.compile(onDisk['1.0']), '1.1': ajv.compile(onDisk['1.1']) }
   let n = 0
   for (const dir of ['unsigned', 'signed', 'tampered', 'revisions/genuine', 'revisions/forged'])
     for (const f of readdirSync(join(root, 'examples', dir))) {
       const { file, problems } = parse(read(`examples/${dir}/${f}`))
       assert.deepEqual(problems, [], f)
-      assert.ok(check(file), `${f}: ${JSON.stringify(check.errors)}`)
+      assert.deepEqual(validate(file, { reader: '1.0' }), [], `${f} as a 1.0 reader`)
+      assert.equal(file.bix, versionFor(file.payload), `${f}: the lowest version that holds the payload`)
+      const c = check[file.bix as '1.0' | '1.1']
+      assert.ok(c(file), `${f}: ${JSON.stringify(c.errors)}`)
       if (dir !== 'tampered') assert.equal(f, fileName(file.payload))
       n++
     }
-  assert.equal(n, 9)
+  assert.equal(n, 11)
+})
+
+test('the well-formedness vectors are reproduced, and Ajv agrees where the schema decides', () => {
+  const ajv = new Ajv2020({ allErrors: true, strict: true })
+  const check11 = ajv.compile(JSON.parse(read('spec/bix-1.1.schema.json')))
+  for (const c of wellFormed) {
+    const problems = validate(c.file, { reader: c.reader })
+    if (c.problem) assert.ok(problems.some((p) => p.path === c.problem), `${c.name}: ${JSON.stringify(problems)}`)
+    else {
+      assert.deepEqual(problems, [], c.name)
+      assert.equal(payloadHash(c.file.payload), c.hash, c.name)
+      if (c.file.bix === '1.1') assert.ok(check11(c.file), `${c.name}: ${JSON.stringify(check11.errors)}`)
+    }
+  }
+})
+
+test('1.1: a 1.0 reader reads a 1.1 file, and sees the same hash', () => {
+  const bau = load(`examples/signed/${BAU}`)
+  assert.equal(bau.bix, '1.1')
+  assert.deepEqual(validate(bau, { reader: '1.0' }), [])
+  assert.deepEqual(validate(bau), [])
+  // The 1.0 reader keeps the members it does not know in the hash: the signature still holds.
+  assert.equal(verify(bau, { 'mustermann-bau.example': [{ kid: KEY.kid, alg: 'Ed25519', key: KEY.public }] }, TODAY).result, 'confirmed')
+  // The same payload under "1.0" is not well formed: a file that uses 1.1 members says 1.1.
+  assert.ok(validate({ ...bau, bix: '1.0' }).some((p) => p.path === '$.payload.documents' && p.unknown))
+  // The version is outside the hash: the signature made over the 1.1 file still holds under any label.
+  assert.ok(signatureHolds({ ...bau, bix: '1.0' }, bau.signatures![0]))
+})
+
+test('1.1: singular and list, document hash, fractions', () => {
+  const f = (): any => structuredClone(load(`examples/unsigned/${BAU}`))
+  const paths = (x: any): string[] => validate(x).map((p) => p.path)
+  let x = f()
+  x.payload.channels.phones.push({ value: '+49 711 000000 0', label: 'office' })
+  assert.deepEqual(paths(x), ['$.payload.channels.phones[1].value'])
+  x = f()
+  delete x.payload.contacts[0].email
+  assert.deepEqual(paths(x), ['$.payload.contacts[0].emails'])
+  x = f()
+  x.payload.documents[0].hash = x.payload.documents[0].hash.toUpperCase()
+  assert.deepEqual(paths(x), ['$.payload.documents[0].hash'])
+  x = f()
+  x.payload.payment.discounts[0].percent = 2.5
+  assert.deepEqual(paths(x), ['$.payload.payment.discounts[0].percent', '$.payload'])
+})
+
+test('1.1: listed papers, an expired document, the vCard lines', () => {
+  const bau = load(`examples/signed/${BAU}`).payload
+  const found = matchDocument(bau, readFileSync(join(root, 'examples/documents/freistellung-48b.pdf')))
+  assert.deepEqual(found.map((d) => d.type), ['de-freistellung-48b'])
+  assert.deepEqual(matchDocument(bau, new TextEncoder().encode('%PDF-1.4 other')), [])
+  for (const d of bau.documents!) assert.ok(readdirSync(join(root, 'examples/documents')).some((n) => matchDocument({ ...bau, documents: [d] }, readFileSync(join(root, 'examples/documents', n))).length), d.type)
+  const v = verify(load(`examples/signed/${BAU}`), {}, '2027-02-15')
+  assert.deepEqual(v.warnings.map((w) => w.code), ['document-expired'])
+  assert.match(v.warnings[0].text, /de-unbedenklichkeit-kk was valid until 2027-01-31/)
+  const card = vcard(bau)
+  assert.ok(card.includes('TEL;TYPE=work,voice;PREF=1;VALUE=uri:tel:+497110000000\r\n'))
+  assert.ok(card.includes('TEL;TYPE=work,cell;VALUE=uri:tel:+491700000000\r\n'))
+  assert.ok(card.includes('EMAIL;TYPE=work:angebote@mustermann-bau.example\r\n'))
+})
+
+test('1.1: new document-signing keys need the same signer', () => {
+  const held = load(`examples/signed/${BAU}`)
+  const next = structuredClone(held.payload)
+  next.meta = { ...next.meta, revision: 2, supersedes: payloadHash(held.payload) }
+  next.entity.powers![0].keys = [{ alg: 'Ed25519', kid: OTHER.kid, key: OTHER.public }]
+  const codes = (incoming: BixFile): string[] => compare(heldOf(held), incoming, verify(incoming, {}, TODAY)).map((w) => w.code)
+  assert.deepEqual(codes(sign({ bix: '1.1', payload: next }, { domain: 'mustermann-bau.example', privateKey: KEY.private, at: '2026-12-13T09:00:00Z' })), [])
+  assert.deepEqual(codes(sign({ bix: '1.1', payload: next }, { domain: 'mustermann-bau.example', privateKey: OTHER.private, at: '2026-12-13T09:00:00Z' })), ['document-keys-changed-unproven', 'signer-changed'])
+  assert.deepEqual(codes({ bix: '1.1', payload: next }), ['document-keys-changed-unproven', 'signer-changed'])
 })
 
 test('malformed files are refused where they are wrong, and Ajv agrees on the schema part', () => {
   const ajv = new Ajv2020({ allErrors: true, strict: true })
   const check = ajv.compile(JSON.parse(read('spec/bix-1.0.schema.json')))
   const base = (): any => JSON.parse(read(`examples/signed/${GMBH}`))
+  assert.equal(base().bix, '1.0')
   const cases: [string, (f: any) => void, string, boolean][] = [
     ['no name', (f) => delete f.payload.entity.name, '$.payload.entity.name', true],
     ['no meta', (f) => delete f.payload.meta, '$.payload.meta', true],
@@ -341,6 +421,19 @@ test('the command-line tool, end to end, against a local key server', async () =
     assert.match(forged.out, /Confirm the change by phone/)
 
     assert.match((await bix('vcard', name)).out, /^BEGIN:VCARD/)
+
+    // 1.1: written as 1.1 because it uses 1.1 members; a listed paper is found by its hash.
+    copyFileSync(join(root, 'examples/src/mustermann-bau.json'), join(dir, 'bau.json'))
+    const bau = await bix('new', '--from', 'bau.json')
+    assert.equal(bau.out.trim(), BAU, bau.out)
+    assert.equal(JSON.parse(readFileSync(join(dir, BAU), 'utf8')).bix, '1.1')
+    const paper = join(root, 'examples/documents/haftpflicht.pdf')
+    assert.equal((await bix('sha256', paper)).out.trim(), load(`examples/unsigned/${BAU}`).payload.documents![4].hash)
+    const m = await bix('match', BAU, paper)
+    assert.equal(m.code, 0, m.out)
+    assert.match(m.out, /^MATCH -- liability-insurance, Muster Versicherung AG/)
+    assert.equal((await bix('match', BAU, 'rechnung.pdf')).code, 1)
+    assert.match((await bix('verify', BAU, '--offline')).out, /document  de-freistellung-48b, Finanzamt Musterstadt, FB-2026-004711, valid until 2028-12-31/)
     assert.match((await bix('keys', '--key', 'muster-gmbh.example.bixkey', '--dns')).out, /^_bix\.muster-gmbh\.example\. IN TXT "v=BIX1; k=ed25519; p=/)
   } finally {
     server.close()

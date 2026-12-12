@@ -12,6 +12,11 @@ controls that domain's key and that nobody changed it on the way.
 It is a cross of a vCard, the party data of an e-invoice (EN 16931), a company
 imprint and a trust check.
 
+Version 1.1 adds optional members: several phone numbers and mail addresses,
+certificates a partner needs (such as the § 48b Freistellungsbescheinigung), early-payment
+discounts and payment methods, purchase order rules, delivery places and signing
+powers. A 1.0 reader still reads every 1.1 file.
+
 ## Why
 
 - Master data is typed by hand from mail footers and PDFs. For e-invoices it must be exact.
@@ -41,12 +46,13 @@ a rule for a changed bank account.
 
 | Path | Content |
 |---|---|
-| `spec/BIX-1.0.md` | The format. Read this first. |
-| `spec/bix-1.0.schema.json` | JSON Schema of a file. |
+| `spec/BIX-1.1.md` | The format. Read this first. Version 1.1 keeps all of 1.0 and adds optional members. |
+| `spec/BIX-1.0.md` | Version 1.0, unchanged. |
+| `spec/bix-1.1.schema.json`, `spec/bix-1.0.schema.json` | JSON Schema of a file of each version. |
 | `spec/mapping.md` | Each member against EN 16931 and vCard. |
-| `examples/` | A GmbH, a sole trader, a town: unsigned, signed, tampered, and a genuine and a forged change of bank details. |
+| `examples/` | A GmbH, a sole trader, a town, and a construction firm with its certificates (1.1): unsigned, signed, tampered, a genuine and a forged change of bank details, and invented sample papers in `examples/documents/`. |
 | `tool/` | The reference implementation in TypeScript and the `bix` command. |
-| `test/` | Test vectors, the tests, and a second implementation in Python. |
+| `test/` | Test vectors, well-formedness cases, the tests, and a second implementation in Python. |
 | `docs/` | Guides for senders, receivers and developers, in English and German. |
 | `papers/` | White paper and one-pager, in English and German, as Markdown and PDF. `papers/build.sh` makes the PDFs. |
 
@@ -54,8 +60,8 @@ a rule for a changed bank account.
 
 ```json
 {
-  "bix": "1.0",
-  "payload": { "meta": {}, "entity": {}, "einvoice": {}, "payment": {}, "contacts": [], "channels": {}, "trust": {}, "ext": {} },
+  "bix": "1.1",
+  "payload": { "meta": {}, "entity": {}, "einvoice": {}, "payment": {}, "contacts": [], "channels": {}, "trust": {}, "documents": [], "places": [], "ext": {} },
   "signatures": []
 }
 ```
@@ -83,6 +89,8 @@ bix verify new.bix --held old.bix         # also warns about changed bank detail
 bix attach Firma-xxxxxxxx.bix rechnung.pdf
 bix extract rechnung.bix.pdf
 bix vcard Firma-xxxxxxxx.bix
+bix sha256 freistellung.pdf               # the hash to list a certificate under documents
+bix match Firma-xxxxxxxx.bix paper.pdf    # which listed document a PDF copy is
 ```
 
 ## Tests
@@ -90,7 +98,7 @@ bix vcard Firma-xxxxxxxx.bix
 ```
 npm test          # the TypeScript tests, then the Python cross-check
 npm run typecheck
-npm run build:spec   # rewrites the schema, the examples and the vectors from their sources
+npm run build:spec   # rewrites the schemas, the examples and the vectors from their sources
 ```
 
 The keys in `examples/` and `test/vectors.json` are public test keys. A signature
@@ -103,5 +111,5 @@ The tool and the tests: MIT. See `LICENSE`. Anyone may implement the format.
 
 ## Status
 
-Draft 1, 05.12.2026. No media type and no well-known path is registered yet. Comments
+BIX 1.0 draft 1, 05.12.2026. BIX 1.1 draft 1, 12.12.2026. No media type and no well-known path is registered yet. Comments
 are welcome as issues at https://github.com/max-hester/bix.

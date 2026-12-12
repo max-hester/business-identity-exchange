@@ -1,0 +1,252 @@
+{
+  "bix": "1.1",
+  "payload": {
+    "meta": {
+      "issued": "2026-12-12",
+      "revision": 1,
+      "validUntil": "2027-06-30",
+      "language": "de"
+    },
+    "entity": {
+      "name": "Mustermann Bau GmbH",
+      "legalForm": "GmbH",
+      "address": {
+        "line1": "Baustraße 7",
+        "postCode": "70173",
+        "city": "Stuttgart",
+        "country": "DE"
+      },
+      "vatId": "DE123456780",
+      "taxNumber": "99/123/45678",
+      "register": {
+        "court": "Amtsgericht Stuttgart",
+        "number": "HRB 999999"
+      },
+      "legalNotice": "Geschäftsführer: Max Mustermann. Prokuristin: Erika Beispiel. Sitz der Gesellschaft: Stuttgart.",
+      "representatives": [
+        "Max Mustermann",
+        "Erika Beispiel",
+        "Jonas Beispiel"
+      ],
+      "powers": [
+        {
+          "name": "Max Mustermann",
+          "capacity": "director",
+          "scope": "sole",
+          "keys": [
+            {
+              "alg": "Ed25519",
+              "kid": "03396219237f75a6",
+              "key": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        {
+          "name": "Erika Beispiel",
+          "capacity": "prokura",
+          "scope": "joint",
+          "note": "Gesamtprokura mit dem Geschäftsführer."
+        },
+        {
+          "name": "Jonas Beispiel",
+          "capacity": "agent",
+          "scope": "sole",
+          "limit": {
+            "amount": "10000.00",
+            "currency": "EUR"
+          },
+          "note": "Handlungsvollmacht für Bestellungen bis 10.000 EUR je Auftrag."
+        }
+      ]
+    },
+    "einvoice": {
+      "receive": {
+        "formats": [
+          "xrechnung-cii",
+          "zugferd-en16931"
+        ],
+        "email": "rechnung@mustermann-bau.example",
+        "note": "Bitte Bestellnummer und Bauvorhaben angeben.",
+        "orders": {
+          "numberRequired": true,
+          "references": [
+            "BT-13",
+            "BT-11"
+          ],
+          "via": [
+            "email",
+            "portal"
+          ],
+          "url": "https://lieferanten.mustermann-bau.example"
+        }
+      },
+      "send": {
+        "formats": [
+          "zugferd-en16931"
+        ]
+      }
+    },
+    "payment": {
+      "accounts": [
+        {
+          "iban": "DE02100100100006820101",
+          "holder": "Mustermann Bau GmbH",
+          "bank": "Musterbank Stuttgart",
+          "currency": "EUR",
+          "default": true
+        },
+        {
+          "iban": "DE02300209000106531065",
+          "holder": "Mustermann Bau GmbH",
+          "bank": "Beispielbank",
+          "purpose": "Lastschriften"
+        }
+      ],
+      "termsDays": 30,
+      "discounts": [
+        {
+          "percent": "3",
+          "days": 7
+        },
+        {
+          "percent": "2",
+          "days": 14
+        }
+      ],
+      "methods": [
+        "sepa-credit-transfer",
+        "epc-qr"
+      ]
+    },
+    "contacts": [
+      {
+        "role": "invoicing",
+        "email": "buchhaltung@mustermann-bau.example",
+        "phone": "+49 711 000000-20",
+        "phones": [
+          {
+            "value": "+49 711 000000-29",
+            "label": "fax"
+          }
+        ],
+        "emails": [
+          {
+            "value": "mahnwesen@mustermann-bau.example",
+            "label": "Mahnwesen"
+          }
+        ]
+      },
+      {
+        "role": "purchasing",
+        "email": "einkauf@mustermann-bau.example",
+        "phone": "+49 711 000000-30"
+      }
+    ],
+    "channels": {
+      "website": "https://www.mustermann-bau.example",
+      "email": "info@mustermann-bau.example",
+      "emails": [
+        {
+          "value": "angebote@mustermann-bau.example",
+          "label": "Angebote"
+        }
+      ],
+      "phone": "+49 711 000000-0",
+      "phones": [
+        {
+          "value": "+49 170 0000000",
+          "label": "mobile"
+        }
+      ]
+    },
+    "trust": {
+      "domain": "mustermann-bau.example"
+    },
+    "documents": [
+      {
+        "type": "de-freistellung-48b",
+        "issuer": "Finanzamt Musterstadt",
+        "number": "FB-2026-004711",
+        "validFrom": "2026-01-15",
+        "validUntil": "2028-12-31",
+        "hash": "0a43179641f00ea0247adb77bd29018a2c91da3e75d9a6d2c26f432481abdf99"
+      },
+      {
+        "type": "de-ust-1-tg",
+        "issuer": "Finanzamt Musterstadt",
+        "validFrom": "2026-02-01",
+        "validUntil": "2029-01-31",
+        "hash": "fa5a8ee96851b1782e1106b94dec02d73085db88e41ef3f6c58f61129b416dba"
+      },
+      {
+        "type": "de-unbedenklichkeit-kk",
+        "issuer": "Muster-Krankenkasse",
+        "validFrom": "2026-11-01",
+        "validUntil": "2027-01-31",
+        "hash": "85d166534ed5594957412643ad7fb89b3f7bd77d4b152e0b2389a0bb52c02e49"
+      },
+      {
+        "type": "de-unbedenklichkeit-bg",
+        "issuer": "Berufsgenossenschaft Musterbau",
+        "validFrom": "2026-10-01",
+        "validUntil": "2027-03-31",
+        "hash": "cc21d77c8378a09bbc5ebeadaed56d7c63c72c71ae1a5d0b87122e568e49cec7"
+      },
+      {
+        "type": "liability-insurance",
+        "issuer": "Muster Versicherung AG",
+        "number": "BHV-2026-778899",
+        "validUntil": "2027-12-31",
+        "coverage": {
+          "amount": "5000000.00",
+          "currency": "EUR"
+        },
+        "hash": "1082d33cac0601cce6a38265cdded98c3d2205a9070b19737b91c838042fff35"
+      },
+      {
+        "type": "vsme-report",
+        "issuer": "Mustermann Bau GmbH",
+        "url": "https://www.mustermann-bau.example/nachhaltigkeit/vsme-2025.pdf",
+        "hash": "b8c2116ff7c4c9f0a6b40f53a7dfbdf6c61e4b3a1ef9c0ba018cd5cea69427a3",
+        "note": "Basismodul, Geschäftsjahr 2025."
+      },
+      {
+        "type": "gdpr-dpa",
+        "issuer": "Mustermann Bau GmbH",
+        "url": "https://www.mustermann-bau.example/datenschutz/avv-vorlage.pdf",
+        "hash": "509d47bb4401855c68975edf86ee9e2c804e7b6396ecf6daf2d95fb5b0546407",
+        "serverCountries": [
+          "DE"
+        ]
+      }
+    ],
+    "places": [
+      {
+        "role": "delivery",
+        "name": "Lager Nord",
+        "address": {
+          "line1": "Hafenstraße 9",
+          "postCode": "70327",
+          "city": "Stuttgart",
+          "country": "DE"
+        },
+        "gln": "4012345000030",
+        "hours": "Mo-Th 07:00-15:30; Fr 07:00-12:00; PH off",
+        "note": "Anlieferung über Tor 3, Stapler vorhanden."
+      },
+      {
+        "role": "site",
+        "name": "Bauvorhaben Musterallee 1",
+        "address": {
+          "line1": "Musterallee 1",
+          "postCode": "70176",
+          "city": "Stuttgart",
+          "country": "DE"
+        },
+        "hours": "Mo-Fr 07:00-16:00",
+        "note": "Anlieferung nur nach Anmeldung beim Bauleiter."
+      }
+    ]
+  }
+}

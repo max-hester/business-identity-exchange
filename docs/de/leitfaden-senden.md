@@ -1,6 +1,6 @@
 # Leitfaden: die eigene Datei weitergeben
 
-Autor: Max Hester. Stand: Draft 1, 05.12.2026.
+Autor: Max Hester. Stand: Draft 1, 05.12.2026; Teile zu BIX 1.1 vom 12.12.2026.
 
 Dieser Leitfaden ist für ein Unternehmen, das seinen Geschäftspartnern eine BIX-Datei
 geben möchte: erstellen, signieren, Schlüssel veröffentlichen, versenden und später
@@ -30,8 +30,9 @@ bix new
 Das Werkzeug fragt nach dem Firmennamen laut Register, der Rechtsform, Straße,
 Postleitzahl, Ort, Land, Umsatzsteuer-Identifikationsnummer, Steuernummer,
 Registergericht und Registernummer, IBAN, BIC, Bank, dem Postfach für eingehende
-E-Rechnungen, der Leitweg-ID, Website, E-Mail, Telefon und Ihrer Domain für die
-Signatur. Eine leere Zeile überspringt die Frage.
+E-Rechnungen, der Leitweg-ID, Website, E-Mail, Telefon, Mobiltelefon, Zahlungsziel,
+Skonto (Prozent und Tage, etwa `2 10`) und Ihrer Domain für die Signatur. Eine leere
+Zeile überspringt die Frage.
 
 Oder Sie schreiben die Daten als JSON und übergeben sie. So stehen Ihnen alle Felder
 des Formats offen. Die Entwürfe in [examples/src](../../examples/src/) sind zum
@@ -52,6 +53,26 @@ Was hineingehört:
 - Nur, was ein Partner braucht, um Ihnen eine Rechnung zu schreiben, Sie zu bezahlen oder die richtige Stelle zu erreichen.
 - Funktionspostfächer (`buchhaltung@...`) statt Personennamen, wo es geht. Eine namentlich genannte Person ist ein personenbezogenes Datum und muss davon wissen.
 - `trust.domain`: die Domain, mit der Sie signieren werden.
+
+Das Werkzeug schreibt die Version `1.0`, solange Sie kein Feld verwenden, das BIX 1.1
+ergänzt; dann schreibt es `1.1`. Leser für 1.0 lesen eine Datei der Version 1.1
+weiter.
+
+### Was BIX 1.1 ergänzt
+
+Alles optional. Der vollständige Entwurf eines Bauunternehmens steht in
+[examples/src/mustermann-bau.json](../../examples/src/mustermann-bau.json).
+
+- **Mehr Nummern und Adressen.** `phones` und `emails` neben `phone` und `email`, in `channels` und bei jeder Ansprechstelle, jeweils mit einer Bezeichnung `label` wie `mobile`, `fax` oder `invoices`. Die Einzelangabe ist Ihre Hauptnummer und muss vorhanden sein, wenn Sie eine Liste angeben. Wiederholen Sie sie nicht in der Liste.
+- **Bescheinigungen.** `documents`: die Papiere, nach denen Partner fragen, etwa die Freistellungsbescheinigung nach § 48b EStG, die Bescheinigung USt 1 TG, die Unbedenklichkeitsbescheinigungen, die Betriebshaftpflicht, ein VSME-Bericht oder Ihr Vertrag zur Auftragsverarbeitung. Geben Sie Aussteller, Nummer, Gültigkeit und den SHA-256 der PDF an: `bix sha256 freistellung.pdf` gibt ihn aus. Kommt ein neues Papier, geben Sie eine neue Revision heraus.
+- **Skonto und Zahlungswege.** `payment.discounts`, etwa `[{ "percent": "2", "days": 14 }]`. Der Prozentsatz ist ein Text, nie eine JSON-Zahl. `payment.methods`, etwa `sepa-credit-transfer`.
+- **Regeln für Bestellungen.** `einvoice.receive.orders`: ob jede Rechnung Ihre Bestellnummer tragen muss, welche Referenzen (BT-Nummern der EN 16931) Sie prüfen, wie Ihre Bestellungen zu den Lieferanten kommen.
+- **Orte.** `places`: Lieferadressen und Baustellen mit GLN und Annahmezeiten in der Schreibweise von OpenStreetMap `opening_hours` (`Mo-Fr 07:00-15:30; PH off`).
+- **Vertretungsmacht.** `entity.powers`: wer allein oder gemeinsam handeln darf, Prokura, ein Betragsrahmen und öffentliche Schlüssel für Dokumentsignaturen. Nennen Sie eine Person nur mit ihrem Wissen. Lassen Sie Betragsrahmen und Schlüssel aus einer Datei weg, die Sie auf Ihre Website stellen.
+
+Eine aufgeführte Bescheinigung ist Ihre eigene Aussage, von Ihnen signiert. Partner
+prüfen das Papier weiterhin beim Aussteller. Die Datei erspart ihnen die Nachfrage und
+lässt sie die PDF abgleichen, die Sie senden.
 
 Eine unsignierte Datei ist eine vollständige BIX-Datei. Sie erspart Tipparbeit und
 Tippfehler. Über ihre Herkunft beweist sie nichts: Sie ist so vertrauenswürdig wie die

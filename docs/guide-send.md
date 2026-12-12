@@ -1,6 +1,6 @@
 # Guide: hand out your own file
 
-Author: Max Hester. Status: Draft 1, 05.12.2026.
+Author: Max Hester. Status: Draft 1, 05.12.2026; BIX 1.1 parts 12.12.2026.
 
 This guide is for a firm that wants to give its partners a BIX file: make it, sign it,
 publish the key, send it, and later change the key or the bank account.
@@ -28,7 +28,8 @@ bix new
 
 The tool asks for the company name as registered, legal form, street, post code, city,
 country, VAT ID, tax number, register court and number, IBAN, BIC, bank, the mailbox
-for incoming e-invoices, the Leitweg-ID, website, e-mail, phone, and your domain for
+for incoming e-invoices, the Leitweg-ID, website, e-mail, phone, mobile phone, payment
+term, early-payment discount (percent and days, such as `2 10`), and your domain for
 signing. Leave a line empty to skip it.
 
 Or write the data as JSON and pass it. This gives you every field of the format. The
@@ -49,6 +50,25 @@ What to put in:
 - Only what a partner needs to invoice you, pay you or reach the right desk.
 - Role mailboxes (`buchhaltung@...`) instead of named people where you can. A named person is personal data and must know about it.
 - `trust.domain`: the domain you will sign with.
+
+The tool writes version `1.0` unless you use a member that BIX 1.1 adds; then it
+writes `1.1`. Readers of 1.0 still read a 1.1 file.
+
+### What BIX 1.1 adds
+
+All optional. The full draft of a construction firm is
+[examples/src/mustermann-bau.json](../examples/src/mustermann-bau.json).
+
+- **More numbers and addresses.** `phones` and `emails` beside `phone` and `email`, in `channels` and in each contact, each with a `label` such as `mobile`, `fax` or `invoices`. The singular is your primary number and must be there when you give a list. Do not repeat it in the list.
+- **Certificates.** `documents`: the papers partners ask you for, such as the Freistellungsbescheinigung under § 48b EStG, the USt 1 TG certificate, the Unbedenklichkeitsbescheinigungen, the liability insurance, a VSME report or your data processing agreement. Give issuer, number, validity, and the SHA-256 of the PDF: `bix sha256 freistellung.pdf` prints it. When you get a new paper, issue a new revision.
+- **Skonto and payment methods.** `payment.discounts`, such as `[{ "percent": "2", "days": 14 }]`. The percentage is a text, never a JSON number. `payment.methods`, such as `sepa-credit-transfer`.
+- **Order rules.** `einvoice.receive.orders`: whether every invoice must carry your order number, which references (EN 16931 BT numbers) you check, how your orders reach suppliers.
+- **Places.** `places`: delivery places and sites with GLN and receiving hours in OpenStreetMap `opening_hours` form (`Mo-Fr 07:00-15:30; PH off`).
+- **Signing powers.** `entity.powers`: who may act alone or jointly, Prokura, a limit, and public keys for document signatures. Name a person only with their knowledge. Leave limits and keys out of a file you put on your website.
+
+A listed document is your own statement, signed by you. Partners still check the paper
+with its issuer. The file saves them from asking you for it, and lets them match the
+PDF you send.
 
 An unsigned file is a complete BIX file. It saves typing and typing mistakes. It
 proves nothing about where it comes from: it is as trustworthy as the mail it came in.

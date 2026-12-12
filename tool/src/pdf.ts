@@ -14,7 +14,7 @@ export async function attachBix(pdf: Uint8Array, bix: Uint8Array, name: string, 
   const doc = await PDFDocument.load(pdf, { updateMetadata: false })
   await doc.attach(bix, name, {
     mimeType: BIX_MEDIA_TYPE,
-    description: 'Business identity (BIX 1.0)',
+    description: 'Business identity (BIX)',
     afRelationship: AFRelationship.Supplement,
     creationDate: when,
     modificationDate: when,

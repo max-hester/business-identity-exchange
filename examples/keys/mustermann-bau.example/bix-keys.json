@@ -1,0 +1,12 @@
+{
+  "bix-keys": "1.0",
+  "domain": "mustermann-bau.example",
+  "keys": [
+    {
+      "kid": "56475aa75463474c",
+      "alg": "Ed25519",
+      "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+      "from": "2026-12-01"
+    }
+  ]
+}

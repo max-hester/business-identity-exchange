@@ -135,12 +135,36 @@ Besides the result the tool may warn (specification, section 7.1):
 | `expired` | The file's `validUntil` day has passed. Ask for a current one. |
 | `declared-domain-differs` | The file names one domain as its own but is signed by another. |
 | `domain-differs` | The website or a mail address in the file is at a host that is not the signing domain, nor below it, nor above it. |
+| `document-expired` | A certificate in `documents` is past its `validUntil` day (BIX 1.1). Ask for the current paper before you rely on it. |
+
+### Certificates and papers (BIX 1.1)
+
+A 1.1 file can list the papers a business partner needs: for construction work in
+Germany the Freistellungsbescheinigung (§ 48b EStG), the USt 1 TG certificate, the
+Unbedenklichkeitsbescheinigungen of the health insurers and the Berufsgenossenschaft;
+for anyone the liability insurance, a VSME sustainability report and a data
+processing agreement. `bix verify` lists them. Each entry may carry the SHA-256 of
+the PDF. When the partner sends the PDF, match it:
+
+```
+$ bix match Mustermann-Bau-GmbH-306bd38e.bix examples/documents/freistellung-48b.pdf
+MATCH -- de-freistellung-48b, Finanzamt Musterstadt, FB-2026-004711, valid until 2028-12-31
+  The file lists this paper. It does not prove that the issuer made it: check the paper with the issuer.
+```
+
+The last line is the point. A listed document is the company's own statement, signed
+like the rest of the file. It is not proof that the tax office, the health insurer or
+the insurer issued it. Without a valid Freistellungsbescheinigung you must withhold
+15 % of a payment for construction work (§ 48 EStG), so check it where the law
+expects it: by the electronic query at the Bundeszentralamt für Steuern (§ 48b Abs. 6
+EStG). Check the other papers with their issuers. A scanned or re-saved copy has
+another hash; that proves nothing either way.
 
 ## 3. Hold the file
 
 When you take a partner's data from a file, keep the file with the partner's record.
-At the least keep its content hash, its IBANs, its revision, and the domain and key of
-each signature that held. The specification, section 8, asks for this, and the whole
+At the least keep its content hash, its IBANs, its revision, its document keys (BIX
+1.1), and the domain and key of each signature that held. The specification, section 8, asks for this, and the whole
 protection against a changed bank account rests on it.
 
 Without a held file every new file is a first contact, and BIX tells you nothing about
@@ -162,6 +186,7 @@ it confirmed under a domain that signed the held file?
 |---|---|---|
 | `iban-changed-unproven` | The set of IBANs differs, and the new file does not continue the held one. | Stop. Confirm by phone, on a number already known, before paying. |
 | `iban-changed` | The set of IBANs differs, and the new file continues the held one. | Tell the person. |
+| `document-keys-changed-unproven` | BIX 1.1: the new file lists a document-signing key in `entity.powers` that the held file does not, and the new file does not continue the held one. | Accept no document signed with the new key until the change is confirmed by a way you already know. |
 | `signer-changed` | The IBANs are the same, the held file was signed, and the new file does not continue it. | Tell the person. |
 | `older-revision` | The new `revision` is lower. | Do not replace. |
 | `same-revision` | The `revision` is equal and the hash differs. | Note only. |
@@ -220,6 +245,8 @@ publishes keys and this one is not among them.
 
 BIX takes typing and one kind of forgery off your desk. It leaves these with you:
 
+- **Check certificates with their issuer.** A § 48b certificate, an Unbedenklichkeitsbescheinigung or an insurance listed in a file is the partner's statement. The authority or insurer confirms it, not BIX.
+- **Signing powers.** `entity.powers` (BIX 1.1) is the company's statement. A limit on a managing director or a Prokurist does not bind you under German law (§ 37 Abs. 2 GmbHG, § 50 Abs. 1 HGB); a limit on a Handlungsvollmacht can (§ 54 Abs. 3 HGB). For a large contract check the commercial register.
 - **Know the domain.** A signature shows that the file comes from whoever controls the key of that domain. Whether the domain is your partner's is your knowledge. A look-alike domain yields a valid, confirmed file.
 - **First contact.** For a partner you hold no file of, a signed file proves nothing beyond the domain name. Use your usual onboarding checks: register, VAT ID check, a call.
 - **The bank account.** No bank has confirmed that the account belongs to the company. Your bank's Verification of Payee checks the name against the IBAN when you pay. Use it; do not opt out of it for accounts that are new or changed. BIX and Verification of Payee are complements.

@@ -14,7 +14,7 @@ This page tells you what to read, in which order. Deutsch: [docs/de/README.md](d
 
 1. [The one-pager](../papers/BIX-onepager.en.md): what the file is and what it is not.
 2. [Guide: hand out your own file](guide-send.md): make it, sign it, publish the key, attach it to mail and PDF, change keys, change bank details.
-3. [The examples](../examples/): a GmbH, a sole trader and a town, to copy from. The drafts are in [examples/src](../examples/src/).
+3. [The examples](../examples/): a GmbH, a sole trader, a town and a construction firm with its certificates, to copy from. The drafts are in [examples/src](../examples/src/).
 4. The FAQ below, above all "What does a signature not prove?".
 
 ### You are a firm or a program that receives a file
@@ -22,14 +22,14 @@ This page tells you what to read, in which order. Deutsch: [docs/de/README.md](d
 1. [The one-pager](../papers/BIX-onepager.en.md).
 2. [Guide: receive and check a file](guide-receive.md): open it, check it, the four results, what to do when the bank account has changed, what you still do by hand.
 3. [The white paper](../papers/BIX-whitepaper.en.md): how BIX sits beside Verification of Payee, the e-invoice and the identity standards.
-4. [The specification](../spec/BIX-1.0.md), sections 7, 8 and 11, if you set the rules for your accounts payable desk.
+4. [The specification](../spec/BIX-1.1.md), sections 3.10, 7, 8 and 11, if you set the rules for your accounts payable desk.
 
 ### You are a developer and implement the format
 
-1. [The specification](../spec/BIX-1.0.md), in full. It is short.
-2. [The JSON Schema](../spec/bix-1.0.schema.json) and [the field mapping](../spec/mapping.md) to EN 16931 and vCard.
+1. [The specification](../spec/BIX-1.1.md), in full. It is short. Version 1.1 keeps all of [1.0](../spec/BIX-1.0.md) and adds optional members.
+2. [The JSON Schemas](../spec/bix-1.1.schema.json) ([1.0](../spec/bix-1.0.schema.json)) and [the field mapping](../spec/mapping.md) to EN 16931 and vCard.
 3. [Guide: implement BIX](guide-implement.md): canonical JSON, hash, signature, key lookup, the continuity rule, test vectors, a conformance checklist.
-4. [The reference tool](../tool/) in TypeScript, [the test vectors](../test/vectors.json) and [the second implementation in Python](../test/check_vectors.py).
+4. [The reference tool](../tool/) in TypeScript, [the test vectors](../test/vectors.json), [the well-formedness cases](../test/well-formed.json) and [the second implementation in Python](../test/check_vectors.py).
 
 ### All documents
 
@@ -45,8 +45,9 @@ This page tells you what to read, in which order. Deutsch: [docs/de/README.md](d
 | [Dokumentation auf Deutsch](de/README.md) | Everyone | German |
 | [Leitfaden: die eigene Datei weitergeben](de/leitfaden-senden.md) | Firms | German |
 | [Leitfaden: eine Datei empfangen und prüfen](de/leitfaden-empfangen.md) | Firms, accounts payable | German |
-| [Specification BIX 1.0](../spec/BIX-1.0.md) | Developers, auditors | English |
-| [JSON Schema](../spec/bix-1.0.schema.json) | Developers | -- |
+| [Specification BIX 1.1](../spec/BIX-1.1.md) | Developers, auditors | English |
+| [Specification BIX 1.0](../spec/BIX-1.0.md) | The same; 1.1 keeps all of it | English |
+| [JSON Schema 1.1](../spec/bix-1.1.schema.json), [1.0](../spec/bix-1.0.schema.json) | Developers | -- |
 | [Field mapping](../spec/mapping.md) | Developers, e-invoice people | English |
 | [Examples](../examples/) | Everyone | -- |
 | [Reference tool](../tool/) and [tests](../test/) | Developers | -- |
@@ -91,6 +92,23 @@ search behind that sentence was broad, not exhaustive; see the
 | Leitweg-ID | The routing number of a German public buyer for e-invoices. |
 
 ## FAQ
+
+### What is new in 1.1?
+
+Optional members only. A 1.0 reader still reads every 1.1 file and gets the same hash.
+
+| Member | What it holds |
+|---|---|
+| `channels.phones`, `channels.emails`, the same in `contacts` | Further numbers and addresses with a label (`mobile`, `fax`, `invoices`, free text). The singular stays the primary and is required when a list is there. |
+| `documents` | Certificates a partner needs: § 48b Freistellungsbescheinigung, USt 1 TG, Unbedenklichkeitsbescheinigungen of health insurer and Berufsgenossenschaft, liability insurance, VSME report, data processing agreement. Each with issuer, number, validity and the SHA-256 of the PDF. |
+| `payment.discounts`, `payment.methods` | Early-payment discounts (Skonto) as percent and days; accepted ways to pay. |
+| `einvoice.receive.orders` | Whether an order number is required, which references (by EN 16931 BT number) every invoice must carry, and how orders reach suppliers. |
+| `places` | Delivery places, sites and offices, with GLN and receiving hours. |
+| `entity.powers` | Sole or joint representation, Prokura, a limit, and keys for document signatures. |
+
+A listed document is the company's own statement. It is no proof that the authority
+issued the paper. Check the paper with its issuer, as before; BIX only tells you
+which PDF the company itself listed.
 
 ### Why not a vCard?
 
