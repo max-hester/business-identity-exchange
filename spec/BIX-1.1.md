@@ -294,8 +294,8 @@ A writer that has only one number writes `phone` and no list.
 ### 3.10 `documents` (1.1)
 
 Certificates and papers a business partner needs before it pays or awards a
-contract. A list of at most 30 entries. Several entries of one type are allowed, for
-example one certificate per health insurer.
+contract. A list of at most 100 entries. Several entries of one type are allowed, for
+example one certificate per health insurer and establishment.
 
 | Member | Required | Content |
 |---|---|---|
@@ -304,14 +304,15 @@ example one certificate per health insurer.
 | `number` | no | The number of the certificate or policy, as printed. |
 | `validFrom` | no | The first day the paper is valid, `YYYY-MM-DD`. |
 | `validUntil` | no | The last day the paper is valid, `YYYY-MM-DD`. Not before `validFrom`. |
-| `hash` | no | SHA-256 over the bytes of the PDF, 64 lower-case hex digits. |
+| `hash` | no | SHA-256 over the bytes of the document file, 64 lower-case hex digits: the PDF, or the file the type names (for `vsme-report` also the Inline XBRL file). |
 | `url` | no | Where the company publishes the paper. |
 | `coverage` | no | A money value (section 3). For an insurance: the sum insured per claim. |
 | `serverCountries` | no | The countries where the company processes personal data for its customers, ISO 3166-1 alpha-2, upper case. |
 | `note` | no | One sentence. |
 
-An entry SHOULD have `hash` or `url`. A receiver that gets a PDF copy computes its
-SHA-256 and looks for it among the entries.
+An entry SHOULD have `hash` or `url`, unless the paper exists only as a data record
+with no file, as `de-unbedenklichkeit-kk` does from 1 April 2027. A receiver that gets
+a copy computes its SHA-256 and looks for it among the entries.
 
 Known types:
 
@@ -319,10 +320,10 @@ Known types:
 |---|---|---|
 | `de-freistellung-48b` | Freistellungsbescheinigung under § 48b EStG, issued by the tax office (Finanzamt). | A business that receives construction work (Bauleistungen) in Germany must withhold 15 % of each payment as Bauabzugsteuer (§ 48 Abs. 1 EStG), unless the contractor gives it a valid certificate, or the payments to that contractor stay within the limits of § 48 Abs. 2 EStG (5,000 euro in the calendar year; 15,000 euro for a receiver whose turnover is only tax-free letting under § 4 Nr. 12 Satz 1 UStG). The certificate states its own period of validity (§ 48b Abs. 3 EStG). |
 | `de-ust-1-tg` | Bescheinigung USt 1 TG of the tax office: the company itself provides construction work on a lasting basis. | For construction work (§ 13b Abs. 2 Nr. 4 UStG) the receiver owes the VAT (reverse charge) if it provides such work on a lasting basis itself (§ 13b Abs. 5 Satz 2 UStG). The tax office's certificate is the evidence of that; the law limits it to at most three years (§ 13b Abs. 5 Satz 2 UStG). It tells a subcontractor to invoice this company without VAT. |
-| `de-unbedenklichkeit-kk` | Unbedenklichkeitsbescheinigung of a health insurer (Krankenkasse) as collecting body (Einzugsstelle): the company has paid its social security contributions. | A business that has construction work done by a subcontractor is liable, like a guarantor, for the social security contributions the subcontractor owes (§ 28e Abs. 3a SGB IV), once the work on one building is worth an estimated 275,000 euro or more (§ 28e Abs. 3d SGB IV). Unbroken certificates of the collecting bodies are one way to show it was not at fault (§ 28e Abs. 3f SGB IV). One entry per health insurer. |
+| `de-unbedenklichkeit-kk` | Unbedenklichkeitsbescheinigung of a health insurer (Krankenkasse) as collecting body (Einzugsstelle): the company has paid its social security contributions. | A business that has construction work done by a subcontractor is liable, like a guarantor, for the social security contributions the subcontractor owes (§ 28e Abs. 3a SGB IV), once the work on one building is worth an estimated 275,000 euro or more (§ 28e Abs. 3d SGB IV). Unbroken certificates of the collecting bodies are one way to show it was not at fault (§ 28e Abs. 3f SGB IV). Since 1 July 2026 a health insurer issues one certificate per establishment (Beschäftigungsbetrieb), so there is one entry per health insurer and establishment; `note` names the establishment by its Betriebsnummer. The employer requests the certificate electronically (§ 108b SGB IV); from 1 April 2027 it comes only as a data record in that reporting procedure, and paper certificates end on 31 March 2027. Such an entry has no `hash`; give `issuer`, `number` if the record has one, `validFrom` and `validUntil`. |
 | `de-unbedenklichkeit-bg` | Qualifizierte Unbedenklichkeitsbescheinigung of the Berufsgenossenschaft (the statutory accident insurer). | The same liability covers accident insurance contributions: § 150 Abs. 3 SGB VII applies § 28e Abs. 3a to 3f SGB IV, and the subcontractor shows a qualified certificate of its accident insurer (§ 150 Abs. 3 Satz 2 SGB VII). |
 | `liability-insurance` | Business liability insurance (Betriebshaftpflicht). | `issuer` is the insurer, `number` the policy, `coverage` the sum insured per claim, `validUntil` the end of the period the insurer confirms. |
-| `vsme-report` | Sustainability report by the Voluntary Sustainability Reporting Standard for non-listed SMEs (VSME) of EFRAG, December 2024, recommended by the European Commission in Recommendation (EU) 2025/1710 of 30 July 2025. | Large customers that report under the Corporate Sustainability Reporting Directive (CSRD, Directive (EU) 2022/2464) send their suppliers questionnaires on sustainability. The VSME is the standard answer, and the Recommendation asks those who request such data to keep their requests to it. Give `url` and `hash`. |
+| `vsme-report` | Sustainability report by the Voluntary Standard (VS) for undertakings not subject to mandatory sustainability reporting under Directive 2013/34/EU. The VS is based on EFRAG's VSME of December 2024, which the European Commission first recommended in Recommendation (EU) 2025/1710 of 30 July 2025; the Commission published the VS in the Official Journal on 21 September 2026 (CELEX 32026R1560). A report by the earlier VSME keeps this type. | Large customers that report under the Corporate Sustainability Reporting Directive (CSRD, Directive (EU) 2022/2464) send their suppliers questionnaires on sustainability. The VS is the standard answer. EFRAG publishes a digital template and an XBRL taxonomy for it (version 2.0.1 of 1 December 2026); `hash` may be over the PDF or over the Inline XBRL file. Give `url` and `hash`. |
 | `gdpr-dpa` | The company's template of a data processing agreement (Auftragsverarbeitungsvertrag, AVV). | Processing of personal data on behalf of a customer must be governed by a contract or other legal act (Art. 28(3) GDPR), in writing, which includes electronic form (Art. 28(9) GDPR). Give `url`, `hash` and `serverCountries`. |
 
 **What a listed document proves.** An entry, its number and its hash are the

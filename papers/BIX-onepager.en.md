@@ -17,7 +17,7 @@ BIX (Business Identity Exchange) is a small file with everything another company
 | Area | Content |
 |---|---|
 | Reach | Several phone numbers and mail addresses, each with a label: mobile, office, invoices. |
-| Documents | Exemption certificate (§ 48b EStG), USt 1 TG (§ 13b UStG), clearance certificates of the health insurer and the Berufsgenossenschaft, liability insurance, VSME sustainability report, data processing agreement (Art. 28 GDPR). Each with issuer, validity and the checksum of its PDF. |
+| Documents | Exemption certificate (§ 48b EStG), USt 1 TG (§ 13b UStG), clearance certificates of the health insurer and the Berufsgenossenschaft, liability insurance, VS sustainability report, data processing agreement (Art. 28 GDPR). Each with issuer, validity and the checksum of its PDF. |
 | Payment | Skonto terms and the payment methods you accept. |
 | Orders | Whether an order number is required, and which references must be on every invoice. |
 | Places | Delivery addresses and sites with receiving hours. |

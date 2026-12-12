@@ -67,10 +67,14 @@ sieht, ob eine geänderte Bankverbindung vom selben Unterzeichner kommt.
 
 Keiner der Bausteine ist neu. JSON-Kanonisierung, SHA-256 und Ed25519 sind die
 Bausteine der W3C-Suite `eddsa-jcs-2022`, und ein Schlüssel unter der Domain des
-Absenders ist das Prinzip von DKIM und `did:web`. Was BIX hinzufügt: der feste Satz an
-Feldern, die Regel für eine ersetzte Datei und die schlichte Datei. Wir haben keinen
-Standard und kein Produkt gefunden, das diese Teile verbindet. Die Suche hinter diesem
-Satz war breit, aber nicht erschöpfend. Näheres steht im
+Absenders ist das Prinzip von DKIM und `did:web`. Auch dass ein Unternehmen seine
+eigene IBAN signiert, ist nicht neu: Das Pilotprojekt WE BUILD der EU-Business-Wallet
+beschreibt einen selbst ausgestellten IBAN-Nachweis (IBAN-OV, 24.11.2026), in einer
+zertifizierten Wallet. Was BIX hinzufügt: der feste Satz an Feldern in einer schlichten
+Datei, Vertrauen allein aus der eigenen Domain des Unternehmens und die Regel für eine
+ersetzte Datei, die Bankverbindung oder Signaturschlüssel ohne denselben Unterzeichner
+ändert. Wir haben keinen Standard, kein Pilotprojekt und kein Produkt mit dieser Regel
+gefunden. Die Suche hinter diesem Satz war breit, aber nicht erschöpfend. Näheres steht im
 [Whitepaper](../../papers/BIX-whitepaper.de.md).
 
 ## Begriffe
@@ -108,7 +112,7 @@ erhält denselben Hash.
 | Feld | Was es enthält |
 |---|---|
 | `channels.phones`, `channels.emails`, dasselbe in `contacts` | Weitere Nummern und Adressen mit einer Bezeichnung (`mobile`, `fax`, `invoices`, freier Text). Die Einzelangabe bleibt die Hauptnummer und ist Pflicht, sobald es eine Liste gibt. |
-| `documents` | Bescheinigungen, die ein Partner braucht: Freistellungsbescheinigung nach § 48b EStG, USt 1 TG, Unbedenklichkeitsbescheinigungen von Krankenkasse und Berufsgenossenschaft, Betriebshaftpflicht, VSME-Bericht, Vertrag zur Auftragsverarbeitung. Jeweils mit Aussteller, Nummer, Gültigkeit und dem SHA-256 der PDF. |
+| `documents` | Bescheinigungen, die ein Partner braucht: Freistellungsbescheinigung nach § 48b EStG, USt 1 TG, Unbedenklichkeitsbescheinigungen von Krankenkasse und Berufsgenossenschaft, Betriebshaftpflicht, VS-Nachhaltigkeitsbericht (vormals VSME), Vertrag zur Auftragsverarbeitung. Jeweils mit Aussteller, Nummer, Gültigkeit und dem SHA-256 der PDF. |
 | `payment.discounts`, `payment.methods` | Skonto als Prozent und Tage; die angenommenen Zahlungswege. |
 | `einvoice.receive.orders` | Ob eine Bestellnummer Pflicht ist, welche Referenzen (nach BT-Nummer der EN 16931) jede Rechnung tragen muss, und wie Bestellungen zu den Lieferanten kommen. |
 | `places` | Lieferadressen, Baustellen und Büros, mit GLN und Annahmezeiten. |

@@ -142,7 +142,7 @@ Besides the result the tool may warn (specification, section 7.1):
 A 1.1 file can list the papers a business partner needs: for construction work in
 Germany the Freistellungsbescheinigung (§ 48b EStG), the USt 1 TG certificate, the
 Unbedenklichkeitsbescheinigungen of the health insurers and the Berufsgenossenschaft;
-for anyone the liability insurance, a VSME sustainability report and a data
+for anyone the liability insurance, a VS (formerly VSME) sustainability report and a data
 processing agreement. `bix verify` lists them. Each entry may carry the SHA-256 of
 the PDF. When the partner sends the PDF, match it:
 

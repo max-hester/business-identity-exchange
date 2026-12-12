@@ -459,7 +459,7 @@ function schema11(): Schema {
   })
   // documents and places go before ext, so the schema reads in the order of the spec.
   const { ext, ...rest } = p
-  d.payload.properties = { ...rest, documents: list(ref('document'), 30), places: list(ref('place'), 50), ext }
+  d.payload.properties = { ...rest, documents: list(ref('document'), 100), places: list(ref('place'), 50), ext }
   return s
 }
 

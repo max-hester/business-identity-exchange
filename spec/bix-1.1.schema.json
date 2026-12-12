@@ -589,7 +589,7 @@
             "$ref": "#/$defs/document"
           },
           "minItems": 1,
-          "maxItems": 30
+          "maxItems": 100
         },
         "places": {
           "type": "array",

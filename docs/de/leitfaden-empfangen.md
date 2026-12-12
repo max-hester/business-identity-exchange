@@ -152,7 +152,7 @@ Neben dem Ergebnis kann das Werkzeug warnen (Spezifikation, Abschnitt 7.1):
 Eine Datei der Version 1.1 kann die Papiere aufführen, die ein Geschäftspartner
 braucht: bei Bauleistungen in Deutschland die Freistellungsbescheinigung (§ 48b EStG),
 die Bescheinigung USt 1 TG und die Unbedenklichkeitsbescheinigungen der Krankenkassen
-und der Berufsgenossenschaft; für alle die Betriebshaftpflicht, einen VSME-Bericht und
+und der Berufsgenossenschaft; für alle die Betriebshaftpflicht, einen VS-Nachhaltigkeitsbericht (vormals VSME) und
 einen Vertrag zur Auftragsverarbeitung. `bix verify` zeigt sie an. Jeder Eintrag kann
 den SHA-256 der PDF tragen. Schickt der Partner die PDF, gleichen Sie sie ab:
 

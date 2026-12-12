@@ -26,9 +26,16 @@ What a signature does not prove: that the domain belongs to the company named (a
 look-alike domain yields a valid file), or that the bank account belongs to the
 company (that is what the banks' Verification of Payee checks; BIX and that check are
 complements). The cryptography and the key under the domain are not new: DKIM,
-`did:web` and W3C Verifiable Credentials with `eddsa-jcs-2022` use the same parts. We
-found no standard or product that combines these parts with company master data and
-a rule for a changed bank account.
+`did:web` and W3C Verifiable Credentials with `eddsa-jcs-2022` use the same parts. A
+company signing its own IBAN is not new either: the EU business wallet pilot WE BUILD
+defines an IBAN attestation a company may issue about itself (rulebook IBAN-OV, version
+1.3 of 24.11.2026), and Verifiable PayString (archived 2024) had receivers check later
+payment addresses against a key they kept. What BIX adds is the combination in one
+plain file: master data, bank accounts, e-invoice routing and supplier papers, signed
+under a key of the company's own domain, with no wallet, register or operator in
+between, and a written rule (section 8) for a later file that changes the bank account
+or a signing key without the same signer. We found no standard, pilot or product with
+that rule.
 
 ## Documentation
 

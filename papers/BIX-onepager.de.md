@@ -17,7 +17,7 @@ BIX (Business Identity Exchange) ist eine kleine Datei mit allem, was ein andere
 | Bereich | Inhalt |
 |---|---|
 | Erreichbarkeit | Mehrere Telefonnummern und E-Mail-Adressen, je mit Bezeichnung: mobil, Büro, Rechnungen. |
-| Nachweise | Freistellungsbescheinigung (§ 48b EStG), USt 1 TG (§ 13b UStG), Unbedenklichkeitsbescheinigungen von Krankenkasse und Berufsgenossenschaft, Betriebshaftpflicht, VSME-Nachhaltigkeitsbericht, Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO). Je mit Aussteller, Gültigkeit und Prüfsumme der PDF. |
+| Nachweise | Freistellungsbescheinigung (§ 48b EStG), USt 1 TG (§ 13b UStG), Unbedenklichkeitsbescheinigungen von Krankenkasse und Berufsgenossenschaft, Betriebshaftpflicht, VS-Nachhaltigkeitsbericht, Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO). Je mit Aussteller, Gültigkeit und Prüfsumme der PDF. |
 | Zahlung | Skonto-Staffeln und die Zahlungswege, die Sie annehmen. |
 | Bestellungen | Ob eine Bestellnummer Pflicht ist und welche Angaben auf jeder Rechnung stehen müssen. |
 | Orte | Lieferadressen und Baustellen mit Warenannahmezeiten. |

@@ -65,10 +65,13 @@ changed bank account comes from the same signer.
 
 None of the parts is new. JSON canonicalisation, SHA-256 and Ed25519 are the parts of
 the W3C suite `eddsa-jcs-2022`, and a key under the sender's domain is what DKIM and
-`did:web` do. What BIX adds is the fixed set of fields, the rule for a replaced file,
-and the plain file. We found no standard or product that combines these parts. The
-search behind that sentence was broad, not exhaustive; see the
-[white paper](../papers/BIX-whitepaper.en.md).
+`did:web` do. A company signing its own IBAN is not new either: the EU business
+wallet pilot WE BUILD defines a self-issued IBAN attestation (IBAN-OV, 24.11.2026),
+inside a certified wallet. What BIX adds is the fixed set of fields in one plain file,
+trust from the company's own domain alone, and the rule for a replaced file that
+changes the bank account or a signing key without the same signer. We found no
+standard, pilot or product with that rule. The search behind that sentence was broad,
+not exhaustive; see the [white paper](../papers/BIX-whitepaper.en.md).
 
 ## Glossary
 
@@ -100,7 +103,7 @@ Optional members only. A 1.0 reader still reads every 1.1 file and gets the same
 | Member | What it holds |
 |---|---|
 | `channels.phones`, `channels.emails`, the same in `contacts` | Further numbers and addresses with a label (`mobile`, `fax`, `invoices`, free text). The singular stays the primary and is required when a list is there. |
-| `documents` | Certificates a partner needs: § 48b Freistellungsbescheinigung, USt 1 TG, Unbedenklichkeitsbescheinigungen of health insurer and Berufsgenossenschaft, liability insurance, VSME report, data processing agreement. Each with issuer, number, validity and the SHA-256 of the PDF. |
+| `documents` | Certificates a partner needs: § 48b Freistellungsbescheinigung, USt 1 TG, Unbedenklichkeitsbescheinigungen of health insurer and Berufsgenossenschaft, liability insurance, VS sustainability report (formerly VSME), data processing agreement. Each with issuer, number, validity and the SHA-256 of the PDF. |
 | `payment.discounts`, `payment.methods` | Early-payment discounts (Skonto) as percent and days; accepted ways to pay. |
 | `einvoice.receive.orders` | Whether an order number is required, which references (by EN 16931 BT number) every invoice must carry, and how orders reach suppliers. |
 | `places` | Delivery places, sites and offices, with GLN and receiving hours. |
