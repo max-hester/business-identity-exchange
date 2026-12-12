@@ -1,6 +1,6 @@
 # BIX: Business Identity Exchange
 
-Max Hester. White paper. Draft 1, 05.12.2026. Licence: CC BY 4.0.
+Max Hester. White paper. BIX 1.1, Draft 1, 12.12.2026. Licence: CC BY 4.0.
 
 ## 1. The problem
 
@@ -8,18 +8,21 @@ Max Hester. White paper. Draft 1, 05.12.2026. Licence: CC BY 4.0.
 
 **Bank details are changed by mail.** A forged message says "our bank details have changed" and names the forger's account. Credit transfer fraud in the European Economic Area was EUR 2.2 billion in 2024, and payment service users bore about 85% of the losses [1]. No source we found isolates changed bank details inside that total, so we give no figure for it. The e-invoice does not end the problem: the chamber of industry and commerce in Munich warns of manipulated e-invoices in which the account data of the invoicing party is swapped, and its advice is a manual check [2].
 
+**Papers are chased by mail.** Before a firm pays a subcontractor in construction, it needs papers: in Germany the exemption certificate of § 48b EStG (without it the firm usually withholds 15% of each payment, § 48 EStG), the USt 1 TG for reverse charge, clearance certificates of the health insurer and the Berufsgenossenschaft, proof of liability insurance. Large buyers add sustainability questionnaires and data processing agreements. Each arrives as a PDF in a mail, and someone tracks when it runs out.
+
 ## 2. The idea
 
 One small file in which a company states its own master data, signed with a key that the company's own domain publishes. A receiver keeps the file. When a later file names another bank account, the receiver's software checks whether it comes from the same signer. It does so when the master data is changed, before a payment exists. No bank, register, vendor or account stands in between.
 
 ## 3. How it works
 
-- **The file.** One JSON object in a file ending in `.bix`: legal name, address, tax numbers, register entry, bank accounts, e-invoice routing (formats, mailbox, Peppol ID, Leitweg-ID) and contacts. The fields map to the business terms of EN 16931. The file travels as a mail attachment or embedded in a PDF, beside the XML of a ZUGFeRD invoice.
+- **The file.** One JSON object in a file ending in `.bix`: legal name, address, tax numbers, register entry, bank accounts, e-invoice routing (formats, mailbox, Peppol ID, Leitweg-ID) and contacts, each with several phone numbers and mail addresses if needed. The fields map to the business terms of EN 16931. The file travels as a mail attachment or embedded in a PDF, beside the XML of a ZUGFeRD invoice.
+- **What 1.1 adds.** A list of documents (the papers above, the VSME sustainability report and a data processing agreement under Art. 28 GDPR), each with issuer, number, validity and the SHA-256 of its PDF; Skonto terms and accepted payment methods; order rules (is an order number required, which references must be on every invoice); places such as delivery addresses with receiving hours; and signing powers with keys for signed documents. All members are optional. A 1.0 reader reads a 1.1 file and ignores what it does not know.
 - **The hash.** SHA-256 over the data in canonical JSON (RFC 8785, without fractions). The same data always gives the same hash. Its first eight digits are in the default file name: `Muster-GmbH-211df962.bix`.
 - **The signature.** Ed25519 (RFC 8032) over the hash, the signing domain, the key and a time. Signing is optional. An unsigned file still saves the typing.
 - **The key under the domain.** The company publishes its public key at `https://<domain>/.well-known/bix-keys.json`, with a start date, an end date and a revocation mark, or in a DNS TXT record at `_bix.<domain>`. A reader fetches it over HTTPS with a valid certificate.
 - **The check.** It ends in one of four results: "Valid, domain confirmed", "Valid, key unknown", "Unsigned", "Invalid". A reader names the domain ("Signed by muster-gmbh.example") and never says just "verified". From an invalid file no data is taken.
-- **The comparison with the held file.** A receiver keeps the file it took the data from. A new file continues the held one if it is signed by a key that also signed the held file, or is confirmed under a domain that signed it. If the IBANs differ and the new file does not continue the held one, the code is `iban-changed-unproven`: "Stop. Confirm by phone, on a number already known, before paying." If it does continue, the code is `iban-changed`: "Tell the person." An unsigned file that replaces a signed one counts as a change of signer.
+- **The comparison with the held file.** A receiver keeps the file it took the data from. A new file continues the held one if it is signed by a key that also signed the held file, or is confirmed under a domain that signed it. If the IBANs differ and the new file does not continue the held one, the code is `iban-changed-unproven`: "Stop. Confirm by phone, on a number already known, before paying." If it does continue, the code is `iban-changed`: "Tell the person." An unsigned file that replaces a signed one counts as a change of signer. A new key for signed documents that does not continue the held file gets the same stop: `document-keys-changed-unproven`.
 
 ## 4. What it proves and what it does not
 
@@ -28,6 +31,8 @@ One small file in which a company states its own master data, signed with a key 
 | The data is unchanged since it was signed. This check needs no network. | That the domain belongs to the company named. A look-alike domain yields a valid, confirmed file. A person must read the domain. |
 | "Confirmed": the file comes from whoever controls the key of the named domain today. This needs one key lookup over HTTPS or DNS. | That the bank account belongs to the company. No bank has confirmed anything. |
 | With a held file: a new file comes from the same signer as before. Against a key already held this needs no network. | Anything about a first contact beyond the domain name. Without a held file there is nothing to compare. |
+| | That a listed document was issued by the authority. The entry is the company's own statement; the receiver checks the paper itself (the § 48b certificate can be queried at the Federal Central Tax Office). |
+| | That a signing power limits anyone. A limit on a managing director or a Prokurist has no effect against third parties (§ 37 (2) GmbHG, § 50 (1) HGB). |
 | | Anything, if the domain's web server or DNS is taken over. The time in a signature proves no time. |
 
 A changed bank account is caught only by software that holds the earlier file and applies section 8 of the specification. One advantage is real: the signing key need not sit in the mail system, so a broken-into mailbox alone gives no validly signed file.
@@ -45,7 +50,7 @@ None of the parts is new. Canonical JSON, SHA-256 and Ed25519 are the parts of t
 
 ## 6. Status and how to take part
 
-BIX 1.0 is Draft 1 of 05.12.2026. No media type is registered, and the well-known paths are not registered with IANA [9]. The repository holds the specification, a JSON Schema, examples, a reference tool in TypeScript, test vectors and a second check of the core in Python. A first implementation in a desktop office program is in work. The specification is under CC BY 4.0, the tool under MIT. Anyone may implement the format.
+BIX 1.1 is Draft 1 of 12.12.2026; 1.0 of 05.12.2026 stays valid unchanged. No media type is registered, and the well-known paths are not registered with IANA [9]. The repository holds the specifications 1.0 and 1.1, a JSON Schema for each, examples including a construction firm with all documents, a reference tool in TypeScript, test vectors, 38 well-formedness cases and a second implementation in Python that checks both versions. A first implementation in a desktop office program is in work. The specification is under CC BY 4.0, the tool under MIT. Anyone may implement the format.
 
 Read the specification, run the test vectors, and open an issue at https://github.com/max-hester/business-identity-exchange. Wanted most: review of sections 7, 8 and 11 by people who run payment controls.
 

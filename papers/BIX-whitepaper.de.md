@@ -1,6 +1,6 @@
 # BIX: Business Identity Exchange
 
-Max Hester. Whitepaper. Draft 1, 05.12.2026. Lizenz: CC BY 4.0.
+Max Hester. Whitepaper. BIX 1.1, Draft 1, 12.12.2026. Lizenz: CC BY 4.0.
 
 ## 1. Das Problem
 
@@ -8,18 +8,21 @@ Max Hester. Whitepaper. Draft 1, 05.12.2026. Lizenz: CC BY 4.0.
 
 **Bankverbindungen werden per E-Mail geändert.** Eine gefälschte Nachricht sagt „Unsere Bankverbindung hat sich geändert“ und nennt das Konto des Betrügers. Der Betrug mit Überweisungen im Europäischen Wirtschaftsraum lag 2024 bei 2,2 Milliarden Euro, und rund 85 % der Verluste trugen die Zahlungsdienstnutzer [1]. Keine Quelle, die wir gefunden haben, weist geänderte Bankverbindungen darin gesondert aus, deshalb nennen wir dafür keine Zahl. Die E-Rechnung beendet das Problem nicht: Die IHK München warnt vor manipulierten E-Rechnungen, in denen die Kontodaten des Rechnungsstellers ausgetauscht sind, und rät zur Prüfung von Hand [2].
 
+**Nachweise werden per E-Mail eingesammelt.** Bevor ein Auftraggeber am Bau einen Nachunternehmer bezahlt, braucht er Papiere: die Freistellungsbescheinigung nach § 48b EStG (ohne sie behält er in der Regel 15 % jeder Zahlung ein, § 48 EStG), die USt 1 TG für das Reverse-Charge-Verfahren, Unbedenklichkeitsbescheinigungen von Krankenkasse und Berufsgenossenschaft, den Nachweis der Betriebshaftpflicht. Große Abnehmer verlangen dazu Nachhaltigkeitsfragebögen und Verträge zur Auftragsverarbeitung. Jedes Papier kommt als PDF in einer E-Mail, und jemand verfolgt, wann es abläuft.
+
 ## 2. Die Idee
 
 Eine kleine Datei, in der ein Unternehmen seine eigenen Stammdaten angibt, signiert mit einem Schlüssel, den die eigene Domain des Unternehmens veröffentlicht. Der Empfänger bewahrt die Datei auf. Nennt eine spätere Datei eine andere Bankverbindung, prüft die Software des Empfängers, ob sie vom selben Unterzeichner kommt. Das geschieht bei der Änderung der Stammdaten, bevor es eine Zahlung gibt. Keine Bank, kein Register, kein Anbieter und kein Konto steht dazwischen.
 
 ## 3. So funktioniert es
 
-- **Die Datei.** Ein JSON-Objekt in einer Datei mit der Endung `.bix`: rechtlicher Name, Anschrift, Steuernummern, Registereintrag, Bankverbindungen, E-Rechnungsangaben (Formate, Postfach, Peppol-ID, Leitweg-ID) und Ansprechstellen. Die Felder sind der EN 16931 zugeordnet. Die Datei reist als E-Mail-Anhang oder eingebettet in eine PDF-Datei, neben dem XML einer ZUGFeRD-Rechnung.
+- **Die Datei.** Ein JSON-Objekt in einer Datei mit der Endung `.bix`: rechtlicher Name, Anschrift, Steuernummern, Registereintrag, Bankverbindungen, E-Rechnungsangaben (Formate, Postfach, Peppol-ID, Leitweg-ID) und Ansprechstellen, bei Bedarf mit mehreren Telefonnummern und E-Mail-Adressen. Die Felder sind der EN 16931 zugeordnet. Die Datei reist als E-Mail-Anhang oder eingebettet in eine PDF-Datei, neben dem XML einer ZUGFeRD-Rechnung.
+- **Was 1.1 hinzufügt.** Eine Liste von Nachweisen (die Papiere oben, der VSME-Nachhaltigkeitsbericht und ein Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO), je mit Aussteller, Nummer, Gültigkeit und dem SHA-256 der PDF-Datei; Skonto und angenommene Zahlungswege; Bestellregeln (ist eine Bestellnummer Pflicht, welche Angaben müssen auf jeder Rechnung stehen); Orte wie Lieferadressen mit Warenannahmezeiten; und Vertretungsbefugnisse mit Schlüsseln für signierte Dokumente. Alle Angaben sind freiwillig. Ein Leser für 1.0 liest eine Datei 1.1 und übergeht, was er nicht kennt.
 - **Der Hash.** SHA-256 über die Daten in kanonischem JSON (RFC 8785, ohne Kommazahlen). Gleiche Daten ergeben immer denselben Hash. Seine ersten acht Ziffern stehen im Standard-Dateinamen: `Muster-GmbH-211df962.bix`.
 - **Die Signatur.** Ed25519 (RFC 8032) über den Hash, die Signaturdomain, den Schlüssel und eine Zeitangabe. Signieren ist freiwillig, auch eine unsignierte Datei erspart das Abtippen.
 - **Der Schlüssel unter der Domain.** Das Unternehmen veröffentlicht seinen öffentlichen Schlüssel unter `https://<domain>/.well-known/bix-keys.json`, mit Anfangsdatum, Enddatum und Sperrvermerk, oder in einem DNS-TXT-Eintrag unter `_bix.<domain>`. Ein Leser ruft ihn über HTTPS mit gültigem Zertifikat ab.
 - **Die Prüfung.** Sie endet mit einem von vier Ergebnissen: „Valid, domain confirmed“, „Valid, key unknown“, „Unsigned“, „Invalid“. Ein Leser nennt die Domain („Signed by muster-gmbh.example“) und sagt nie bloß „geprüft“. Aus einer ungültigen Datei werden keine Daten übernommen.
-- **Der Vergleich mit der aufbewahrten Datei.** Eine neue Datei setzt die aufbewahrte fort, wenn ein Schlüssel sie signiert hat, der auch die aufbewahrte signiert hat, oder wenn sie unter einer Domain bestätigt ist, die die aufbewahrte signiert hat. Weichen die IBANs ab und setzt die neue Datei die aufbewahrte nicht fort, lautet der Code `iban-changed-unproven`: „Stop. Confirm by phone, on a number already known, before paying.“ Setzt sie sie fort, lautet der Code `iban-changed`: „Tell the person.“ Eine unsignierte Datei, die eine signierte ersetzt, zählt als Wechsel des Unterzeichners.
+- **Der Vergleich mit der aufbewahrten Datei.** Eine neue Datei setzt die aufbewahrte fort, wenn ein Schlüssel sie signiert hat, der auch die aufbewahrte signiert hat, oder wenn sie unter einer Domain bestätigt ist, die die aufbewahrte signiert hat. Weichen die IBANs ab und setzt die neue Datei die aufbewahrte nicht fort, lautet der Code `iban-changed-unproven`: „Stop. Confirm by phone, on a number already known, before paying.“ Setzt sie sie fort, lautet der Code `iban-changed`: „Tell the person.“ Eine unsignierte Datei, die eine signierte ersetzt, zählt als Wechsel des Unterzeichners. Ein neuer Schlüssel für signierte Dokumente, der die aufbewahrte Datei nicht fortsetzt, bekommt denselben Halt: `document-keys-changed-unproven`.
 
 ## 4. Was die Datei belegt und was nicht
 
@@ -28,6 +31,8 @@ Eine kleine Datei, in der ein Unternehmen seine eigenen Stammdaten angibt, signi
 | Die Daten sind seit der Signatur unverändert. Diese Prüfung braucht kein Netz. | Dass die Domain dem genannten Unternehmen gehört. Eine täuschend ähnliche Domain ergibt eine gültige, bestätigte Datei. Ein Mensch muss die Domain lesen. |
 | „Confirmed“: Die Datei kommt von demjenigen, der heute den Schlüssel der genannten Domain kontrolliert. Das braucht einen Schlüsselabruf über HTTPS oder DNS. | Dass die Bankverbindung dem Unternehmen gehört. Keine Bank hat etwas bestätigt. |
 | Mit aufbewahrter Datei: Eine neue Datei kommt vom selben Unterzeichner wie zuvor. Gegen einen bereits aufbewahrten Schlüssel braucht das kein Netz. | Etwas über einen Erstkontakt, das über den Namen der Domain hinausgeht. Ohne aufbewahrte Datei gibt es nichts zu vergleichen. |
+| | Dass ein aufgeführter Nachweis von der Behörde ausgestellt wurde. Der Eintrag ist die eigene Angabe des Unternehmens; der Empfänger prüft das Papier selbst (die Freistellungsbescheinigung lässt sich beim Bundeszentralamt für Steuern abfragen). |
+| | Dass eine Vertretungsbefugnis jemanden begrenzt. Eine Grenze für Geschäftsführer oder Prokuristen wirkt nicht gegenüber Dritten (§ 37 Abs. 2 GmbHG, § 50 Abs. 1 HGB). |
 | | Irgendetwas, wenn Webserver oder DNS der Domain übernommen sind. Die Zeitangabe in einer Signatur beweist keinen Zeitpunkt. |
 
 Eine geänderte Bankverbindung erkennt nur eine Software, die die frühere Datei aufbewahrt und Abschnitt 8 der Spezifikation anwendet. Ein Vorteil ist echt: Der Signaturschlüssel muss nicht im E-Mail-System liegen, ein geknacktes Postfach allein ergibt also keine gültig signierte Datei.
@@ -45,7 +50,7 @@ Keiner der Bausteine ist neu. Kanonisches JSON, SHA-256 und Ed25519 sind die Bau
 
 ## 6. Stand und Mitwirkung
 
-BIX 1.0 ist Draft 1 vom 05.12.2026. Ein Medientyp ist nicht registriert, und die Well-known-Pfade sind bei der IANA nicht registriert [9]. Das Repository enthält Spezifikation, JSON Schema, Beispiele, ein Referenzwerkzeug in TypeScript, Testvektoren und eine zweite Prüfung des Kerns in Python. Eine erste Umsetzung in einem Büroprogramm für den Desktop ist in Arbeit. Die Spezifikation steht unter CC BY 4.0, das Werkzeug unter MIT. Jeder darf das Format umsetzen.
+BIX 1.1 ist Draft 1 vom 12.12.2026; 1.0 vom 05.12.2026 gilt unverändert weiter. Ein Medientyp ist nicht registriert, und die Well-known-Pfade sind bei der IANA nicht registriert [9]. Das Repository enthält die Spezifikationen 1.0 und 1.1, je ein JSON Schema, Beispiele, darunter eine Baufirma mit allen Nachweisen, ein Referenzwerkzeug in TypeScript, Testvektoren, 38 Fälle zur Wohlgeformtheit und eine zweite Umsetzung in Python, die beide Versionen prüft. Eine erste Umsetzung in einem Büroprogramm für den Desktop ist in Arbeit. Die Spezifikation steht unter CC BY 4.0, das Werkzeug unter MIT. Jeder darf das Format umsetzen.
 
 Lesen Sie die Spezifikation, lassen Sie die Testvektoren laufen und eröffnen Sie ein Issue unter https://github.com/max-hester/business-identity-exchange. Am meisten gesucht: eine Durchsicht der Abschnitte 7, 8 und 11 durch Fachleute für Zahlungskontrollen.
 

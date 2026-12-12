@@ -10,7 +10,7 @@ set -eu
 cd "$(dirname "$0")"
 
 AUTHOR="Max Hester"
-DATE="2026-12-05"   # the date of the specification, Draft 1
+DATE="2026-12-12"   # the date of the specification, BIX 1.1 Draft 1
 
 for md in BIX-*.md; do
   base="${md%.md}"

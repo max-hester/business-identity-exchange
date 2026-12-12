@@ -1,33 +1,37 @@
 # BIX: your company's details in one file
 
-Max Hester. One-pager. Draft 1, 05.12.2026. Licence: CC BY 4.0.
+Max Hester. One-pager. BIX 1.1, Draft 1, 12.12.2026. Licence: CC BY 4.0.
 
 ## What it is
 
-BIX (Business Identity Exchange) is a small file with what another company needs to invoice you, to pay you and to reach the right desk: legal name, address, tax numbers, register entry, bank accounts, the address for e-invoices, contacts. You attach it to a mail or put it inside a PDF. Your partner's program reads it. You can sign it, and your partner can check the signature against a key that your own internet domain publishes.
+BIX (Business Identity Exchange) is a small file with everything another company needs to invoice you, pay you and work with you: legal name, address, tax numbers, register entry, bank accounts, the address for e-invoices, contacts. Since version 1.1 also the papers that buyers otherwise chase every quarter. You attach the file to a mail or put it inside a PDF. If it is signed, your partner checks it against a key under your own internet domain.
 
 ## Why
 
-- **Nobody types your details any more.** Today they are copied by hand from mail footers and PDFs. An e-invoice needs them exact.
-- **"Our bank details have changed" is the forger's sentence.** A program that has kept your earlier file can tell whether a new file with another account comes from the same signer. If not, it says: stop, and confirm by phone on a number you already know.
+- **Nobody types your details any more.** Today they are copied by hand from mail footers. An e-invoice needs them exact.
+- **"Our bank details have changed" is the forger's sentence.** A program that has kept your earlier file can tell whether a new file with another account comes from the same signer. If not, it stops.
+- **Missing papers cost money.** In Germany, a buyer in construction without your exemption certificate usually withholds 15% of each invoice (§ 48 EStG). BIX carries the certificate, with its expiry date.
 
-## How it works, in three steps
+## New in BIX 1.1
 
-1. **You make the file and sign it.** The signing key is made on your own computer. You put its public half on your website, under your own domain. No certificate authority, no account, no fee.
-2. **Your partner checks it.** The program looks the key up under your domain once and then says "Signed by muster-gmbh.example". It names the domain so that a person can read it.
-3. **Your partner keeps it.** When your next file arrives, the program holds it against the one it kept. A changed bank account from the same signer is shown to a person. A changed bank account from anyone else is stopped.
+| Area | Content |
+|---|---|
+| Reach | Several phone numbers and mail addresses, each with a label: mobile, office, invoices. |
+| Documents | Exemption certificate (§ 48b EStG), USt 1 TG (§ 13b UStG), clearance certificates of the health insurer and the Berufsgenossenschaft, liability insurance, VSME sustainability report, data processing agreement (Art. 28 GDPR). Each with issuer, validity and the checksum of its PDF. |
+| Payment | Skonto terms and the payment methods you accept. |
+| Orders | Whether an order number is required, and which references must be on every invoice. |
+| Places | Delivery addresses and sites with receiving hours. |
+| Powers | Who signs alone or jointly, Prokura, keys for signed documents. |
+
+## How it works
+
+You sign the file with your own key; its public half sits on your website. No certificate authority, no fee. Your partner keeps the file. A changed bank account from another signer is stopped by their program.
 
 ## What it does not do
 
-- It does not prove that a domain belongs to the company named in the file. A look-alike domain gives a valid file. Someone has to read the domain.
-- It does not prove that a bank account belongs to the company. No bank has confirmed anything. That is the job of the banks' Verification of Payee. Use both.
-- It says nothing more about a first contact than the domain name. The protection starts with the second file, in a program that has kept the first.
-- It does not replace the call on a known number, or the second approver.
-
-## What is new, and what is not
-
-The cryptography and the key under the domain are not new: signed mail (DKIM) and W3C Verifiable Credentials use the same parts. We found no standard or product that combines these parts with company master data and a rule for a changed bank account.
+- It does not prove that a domain belongs to the company named, nor that an account belongs to it. That is the job of the banks' Verification of Payee. Use both.
+- A listed document is your own statement, not a confirmation by the authority. The exemption certificate can be checked with the Federal Central Tax Office.
 
 ## Where to start
 
-BIX 1.0 is Draft 1 of 05.12.2026. No media type is registered yet. The format is open, and anyone may implement it. Specification, examples, a free command-line tool and guides for senders, receivers and developers: https://github.com/max-hester/business-identity-exchange. Questions and comments: open an issue there.
+The format is open; anyone may implement it. Every program for BIX 1.0 also reads 1.1. Specification, tool and guides: https://github.com/max-hester/business-identity-exchange
