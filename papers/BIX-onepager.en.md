@@ -30,4 +30,4 @@ The cryptography and the key under the domain are not new: signed mail (DKIM) an
 
 ## Where to start
 
-BIX 1.0 is Draft 1 of 05.12.2026. No media type is registered yet. The format is open, and anyone may implement it. Specification, examples, a free command-line tool and guides for senders, receivers and developers: https://github.com/max-hester/bix. Questions and comments: open an issue there.
+BIX 1.0 is Draft 1 of 05.12.2026. No media type is registered yet. The format is open, and anyone may implement it. Specification, examples, a free command-line tool and guides for senders, receivers and developers: https://github.com/max-hester/business-identity-exchange. Questions and comments: open an issue there.

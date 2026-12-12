@@ -269,4 +269,4 @@ BIX nimmt Ihnen Tipparbeit und eine Art von Fälschung ab. Dies bleibt bei Ihnen
 - **Das Vier-Augen-Prinzip** und Ihre übrigen Zahlungskontrollen bleiben, wie sie sind.
 - **Die Verwendung der Daten.** Die Datei kann personenbezogene Daten enthalten (eine Einzelunternehmerin, eine namentlich genannte Ansprechperson). Verwenden Sie sie für die Geschäftsbeziehung, für die sie gesendet wurde.
 
-Hinweise und Fehler: Eröffnen Sie ein Issue unter https://github.com/max-hester/bix.
+Hinweise und Fehler: Eröffnen Sie ein Issue unter https://github.com/max-hester/business-identity-exchange.

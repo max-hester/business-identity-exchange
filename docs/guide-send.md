@@ -307,4 +307,4 @@ Say this to your partners rather than let them assume more:
 - If your domain lapses or its DNS or web server is taken over, someone else can publish a key and sign in the domain's name. Keep the domain registered and guarded.
 - A first "confirmed by the domain" needs one key lookup over HTTPS or DNS. Without a network a reader can check that the file is unchanged and that it is signed by a key it already holds, no more.
 
-Comments and mistakes: open an issue at https://github.com/max-hester/bix.
+Comments and mistakes: open an issue at https://github.com/max-hester/business-identity-exchange.

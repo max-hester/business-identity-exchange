@@ -254,4 +254,4 @@ BIX takes typing and one kind of forgery off your desk. It leaves these with you
 - **Dual approval** and your other payment controls stay as they are.
 - **Use of the data.** The file may hold personal data (a sole trader, a named contact). Use it for the business relationship it was sent for.
 
-Comments and mistakes: open an issue at https://github.com/max-hester/bix.
+Comments and mistakes: open an issue at https://github.com/max-hester/business-identity-exchange.

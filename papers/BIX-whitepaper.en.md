@@ -47,7 +47,7 @@ None of the parts is new. Canonical JSON, SHA-256 and Ed25519 are the parts of t
 
 BIX 1.0 is Draft 1 of 05.12.2026. No media type is registered, and the well-known paths are not registered with IANA [9]. The repository holds the specification, a JSON Schema, examples, a reference tool in TypeScript, test vectors and a second check of the core in Python. A first implementation in a desktop office program is in work. The specification is under CC BY 4.0, the tool under MIT. Anyone may implement the format.
 
-Read the specification, run the test vectors, and open an issue at https://github.com/max-hester/bix. Wanted most: review of sections 7, 8 and 11 by people who run payment controls.
+Read the specification, run the test vectors, and open an issue at https://github.com/max-hester/business-identity-exchange. Wanted most: review of sections 7, 8 and 11 by people who run payment controls.
 
 ## References (as of 07.12.2026)
 

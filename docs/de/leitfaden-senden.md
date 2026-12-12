@@ -330,4 +330,4 @@ Sagen Sie das Ihren Partnern, statt sie mehr annehmen zu lassen:
 - Läuft Ihre Domain aus oder werden ihr DNS oder ihr Webserver übernommen, kann jemand anderes einen Schlüssel veröffentlichen und im Namen der Domain signieren. Halten Sie die Domain registriert und geschützt.
 - Ein erstes „von der Domain bestätigt“ braucht einen Schlüsselabruf über HTTPS oder DNS. Ohne Netz kann ein Leser prüfen, dass die Datei unverändert ist und dass ein Schlüssel sie signiert hat, den er bereits aufbewahrt, mehr nicht.
 
-Hinweise und Fehler: Eröffnen Sie ein Issue unter https://github.com/max-hester/bix.
+Hinweise und Fehler: Eröffnen Sie ein Issue unter https://github.com/max-hester/business-identity-exchange.

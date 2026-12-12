@@ -47,7 +47,7 @@ Keiner der Bausteine ist neu. Kanonisches JSON, SHA-256 und Ed25519 sind die Bau
 
 BIX 1.0 ist Draft 1 vom 05.12.2026. Ein Medientyp ist nicht registriert, und die Well-known-Pfade sind bei der IANA nicht registriert [9]. Das Repository enthält Spezifikation, JSON Schema, Beispiele, ein Referenzwerkzeug in TypeScript, Testvektoren und eine zweite Prüfung des Kerns in Python. Eine erste Umsetzung in einem Büroprogramm für den Desktop ist in Arbeit. Die Spezifikation steht unter CC BY 4.0, das Werkzeug unter MIT. Jeder darf das Format umsetzen.
 
-Lesen Sie die Spezifikation, lassen Sie die Testvektoren laufen und eröffnen Sie ein Issue unter https://github.com/max-hester/bix. Am meisten gesucht: eine Durchsicht der Abschnitte 7, 8 und 11 durch Fachleute für Zahlungskontrollen.
+Lesen Sie die Spezifikation, lassen Sie die Testvektoren laufen und eröffnen Sie ein Issue unter https://github.com/max-hester/business-identity-exchange. Am meisten gesucht: eine Durchsicht der Abschnitte 7, 8 und 11 durch Fachleute für Zahlungskontrollen.
 
 ## Quellen (Stand 07.12.2026)
 

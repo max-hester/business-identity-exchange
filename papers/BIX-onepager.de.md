@@ -34,4 +34,4 @@ Sie signieren die Datei mit einem eigenen Schlüssel; seine öffentliche Hälfte
 
 ## Wo Sie anfangen
 
-Das Format ist offen; jeder darf es umsetzen. Jedes Programm für BIX 1.0 liest auch 1.1. Spezifikation, Werkzeug und Leitfäden: https://github.com/max-hester/bix
+Das Format ist offen; jeder darf es umsetzen. Jedes Programm für BIX 1.0 liest auch 1.1. Spezifikation, Werkzeug und Leitfäden: https://github.com/max-hester/business-identity-exchange

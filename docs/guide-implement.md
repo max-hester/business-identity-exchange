@@ -339,4 +339,4 @@ A writer:
 - [ ] Keeps the private key out of the file, the mail system and backups that others can read.
 - [ ] Embeds in a PDF before the PDF is signed or sealed.
 
-Comments and mistakes: open an issue at https://github.com/max-hester/bix.
+Comments and mistakes: open an issue at https://github.com/max-hester/business-identity-exchange.

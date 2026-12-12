@@ -238,4 +238,4 @@ für den Desktop ist in Arbeit.
 
 ### Wie melde ich einen Fehler oder einen Hinweis?
 
-Eröffnen Sie ein Issue unter https://github.com/max-hester/bix.
+Eröffnen Sie ein Issue unter https://github.com/max-hester/business-identity-exchange.

@@ -215,4 +215,4 @@ program is in work.
 
 ### How do I comment or report a mistake?
 
-Open an issue at https://github.com/max-hester/bix.
+Open an issue at https://github.com/max-hester/business-identity-exchange.

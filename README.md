@@ -112,4 +112,4 @@ The tool and the tests: MIT. See `LICENSE`. Anyone may implement the format.
 ## Status
 
 BIX 1.0 draft 1, 05.12.2026. BIX 1.1 draft 1, 12.12.2026. No media type and no well-known path is registered yet. Comments
-are welcome as issues at https://github.com/max-hester/bix.
+are welcome as issues at https://github.com/max-hester/business-identity-exchange.
