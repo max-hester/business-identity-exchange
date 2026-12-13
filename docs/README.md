@@ -183,6 +183,34 @@ warning, because that is when most frauds happen. You, or a service, watch the l
 entries under your domain: an entry you did not make means your key is stolen. No log is
 operated yet; the format, the rules and the test vectors are done.
 
+### Can I sign a single invoice?
+
+Yes, since 1.1 draft 4 (specification, section 15; optional). Your domain key signs a
+short statement about one e-invoice: the SHA-256 of the exact XML, and in clear the
+invoice number, date, seller, the accounts to pay to (BT-84) and the amount due (BT-115).
+The signature is a file of its own. In a ZUGFeRD or Factur-X PDF it sits beside
+`factur-x.xml` as `factur-x.xml.bixsig`; beside an XRechnung it is `rechnung.xml.bixsig`.
+The XML is never touched, so EN 16931 validation and the archived original stay as they
+are. The receiver checks the signature against your domain, recomputes the hash and
+compares the accounts and the amount with the XML. A changed XML, or a signature copied
+from another invoice, fails.
+
+Two things it does not do. It does not bring in a new account: an account that is not in
+the file your partner holds still means a call first, signed or not, because a thief of
+your key could sign an invoice too. And it is not a qualified electronic seal: § 14
+Abs. 3 UStG leaves the way of ensuring origin and integrity to you, so an invoice is valid
+without it, and no more valid with it. It is a check a machine makes before the money
+leaves.
+
+### What is the EUID for?
+
+The European Unique Identifier names a company in every business register of the EU and
+the EEA, such as `DEF1103R.HRB123456B` for HRB 123456 B at the Amtsgericht
+Charlottenburg. Since 1.1 draft 4 it is a known entry of `entity.ids`, like the LEI
+(specification, section 3.2.1). Copy it from the BRIS search of the European e-Justice
+Portal; never build it from the court name. The EU business wallets use it to identify
+legal persons, so a partner can match your file to a wallet attestation of your company.
+
 ### Who can read the file?
 
 Anyone who gets it. A BIX file is not encrypted; a signature does not hide anything.

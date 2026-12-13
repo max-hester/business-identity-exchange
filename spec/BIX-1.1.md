@@ -1,7 +1,14 @@
 # BIX 1.1 -- Business Identity Exchange
 
-Status: draft 3, 14.12.2026. Licence: CC BY 4.0. Replaces nothing: BIX 1.0 (draft 1,
+Status: draft 4, 14.12.2026. Licence: CC BY 4.0. Replaces nothing: BIX 1.0 (draft 1,
 05.12.2026) stays in force, and every 1.0 file is a 1.1 file.
+
+Draft 4 adds two things. The EUID, the European Unique Identifier of the business
+registers, becomes a known scheme of `entity.ids` (section 3.2.1); this adds no member, so
+a file that carries an EUID can still say `1.0`. And the invoice signature (section 15): a
+detached signature by the domain's key over one e-invoice, which binds the exact XML bytes
+to the domain and repeats in clear the accounts and the amount a receiver is about to pay.
+It is a file of its own beside the invoice and changes neither the invoice nor the BIX file.
 
 Draft 3 adds the transparency log (section 14): an optional public, append-only log of a
 domain's key and payment-data changes, built on RFC 9162 and the C2SP checkpoint and tile
@@ -175,8 +182,68 @@ than 0 and less than 100: `"2"`, `"2.25"`. Whole numbers of days stay JSON numbe
 | `smallBusiness` | no | `true` if the company charges no VAT as a small business (in Germany § 19 UStG). |
 | `legalNotice` | no | The legal line of the company: seat, managing directors, chamber. |
 | `representatives` | no | The people who may act for the company. |
-| `ids` | no | Further identifiers, each `scheme` and `id`. Known schemes: `GLN`, `LEI`, `EORI`, `DUNS`. |
+| `ids` | no | Further identifiers, each `scheme` and `id`. Known schemes: `GLN`, `LEI`, `EORI`, `DUNS`, `EUID` (draft 4, section 3.2.1). |
 | `powers` | no | 1.1. What each representative may do, and keys for document signatures. Section 3.12. |
+
+### 3.2.1 The EUID (draft 4)
+
+The European Unique Identifier (EUID) is the identifier every company in a business
+register of the EU or the EEA has for the exchange between registers (BRIS). Article 16(1)
+of Directive (EU) 2017/1132 gives each company a unique identifier; section 9 of the Annex
+to Commission Implementing Regulation (EU) 2021/1042 names it EUID and gives its elements,
+in this order:
+
+| Element | Required | Content |
+|---|---|---|
+| Country code | yes | The state of the register: ISO 3166-1 alpha-2, except `EL` for Greece. |
+| Register identifier | yes | The domestic register that holds the company. |
+| Registration number | yes | The number of the company in that register. |
+| Verification digit | no | To avoid identification errors. |
+
+The regulation names the elements and says the structure complies with ISO 6523; it
+fixes no separator and no length. The registers write the EUID as country code and
+register identifier, a full stop, and the registration number as the register writes it.
+German entries look like `DEK1101R.HRB116737` (Handelsregister Hamburg) and
+`DEF1103R.HRB253966B` (Amtsgericht Charlottenburg, Berlin): `DE`, the code of the register
+court (a letter, four digits and a register letter), a full stop, the register type
+(`HRA`, `HRB`, `GnR`, `GsR`, `PR`, `VR`) and the number with any suffix, all without
+spaces.
+
+**In the file.** An EUID is an entry of `entity.ids` with the scheme `EUID`, like a LEI:
+
+```json
+"ids": [{ "scheme": "EUID", "id": "DEF1103R.HRB123456B" }]
+```
+
+1. It is optional. A company SHOULD give it when it has one, and SHOULD give at most one: the EUID of the company itself, not of a branch.
+2. A writer copies it as the register shows it, in the BRIS search of the European e-Justice Portal or in the national register. It never builds one from the court name.
+3. It MUST match this pattern (the country codes of the registers connected to BRIS; at most 80 characters):
+
+   ```
+   ^(AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IS|IT|LI|LT|LU|LV|MT|NL|NO|PL|PT|RO|SE|SI|SK)[A-Z0-9_]{1,20}\.[A-Za-z0-9][A-Za-z0-9./-]{0,56}$
+   ```
+
+   The registration number may hold full stops, hyphens and slashes, as in Belgium
+   (`BEKBOBCE.1014.559.919`) and Romania. The pattern checks the structure, not that the
+   register issued the number. An informative pattern for the German form is
+   `^DE[A-Z][0-9]{4}[A-Z]?\.(HRA|HRB|GnR|GsR|PR|VR)[0-9]+[A-Z]{0,4}$`; a reader MUST NOT
+   refuse a German EUID for not matching it.
+4. An EUID that does not match the pattern does not make the file malformed (a 1.0 file may already carry one under the scheme `EUID`, and draft 4 changes no file's status). A reader ignores it and warns `euid-malformed`.
+5. **The German register number.** If the EUID starts with `DE` and the file has `entity.register.number`, the part after the full stop and the register number MUST be the same when both are compared as the digest tag `reg` compares (section 13.3: upper case, only `A-Z 0-9`): `DEF1103R.HRB123456B` and `HRB 123456 B` agree. Otherwise a reader warns `euid-register-differs`. The court is not compared: the EUID names it by code, the file by name. For other countries the number in the EUID and the national register number need not have the same form, and nothing is compared.
+
+**How receivers use it.** The EUID names one company in all registers of the EU and the
+EEA, so a receiver can look the company up in BRIS by it and need not guess the court. It
+is the identifier the business wallets of the EU are built on: the Commission's proposal
+for European Business Wallets (COM(2025) 838) uses the EUID to identify wallet owners that
+are in a business register, and the WE BUILD large-scale pilot uses it in the owner
+identification data of a legal person (EBWOID). A receiver that holds a wallet attestation
+of a legal person can match it to a BIX file by the EUID. The match says that the file and
+the attestation name the same company. It does not say that the file comes from that
+company: only a signature (sections 5 to 8) says who vouches for the file.
+
+In an EN 16931 invoice the EUID may be written as the seller legal registration identifier
+(BT-30). At the time of draft 4 no ISO 6523 code for the EUID as a scheme was found, so
+`mapping.md` names none.
 
 ### 3.3 `einvoice`
 
@@ -570,6 +637,8 @@ Besides the result, a reader SHOULD warn:
 | `key-revoked-in-log` | Draft 3. A key that signed the file is revoked in the log. Section 14.7. |
 | `log-key-reset` | Draft 3. The domain started over with new keys within the recent window. Section 14.7. |
 | `log-history-invalid` | Draft 3. The domain's entries in a log do not hold. Nothing is taken from that log. Section 14.7. |
+| `euid-malformed` | Draft 4. An `entity.ids` entry with the scheme `EUID` does not match the pattern of section 3.2.1. It is ignored. |
+| `euid-register-differs` | Draft 4. A German EUID names another number than `entity.register.number`. Section 3.2.1. |
 
 ## 8. Replacing a file the receiver holds
 
@@ -648,6 +717,9 @@ or sealed.
 A BIX file inside an invoice describes the sender of the invoice. If its data and
 the invoice disagree, the reader shows both and decides nothing by itself.
 
+An invoice signature (section 15) travels beside the XML in the same way, as its own
+embedded file named after the XML (section 15.4).
+
 **No fetching from a website.** A file reaches the receiver from the sender: by mail,
 inside a PDF, by upload or by hand. This specification defines no address on a
 company's website from which a reader fetches the company's file, and a reader SHOULD
@@ -676,6 +748,7 @@ note. A vCard is never turned back into a BIX file.
 - **DNS digest record: forgery.** A forger cannot choose an IBAN freely: it must be an account he controls. His chance that one such account matches one published digest is 1 in 2^32, about 1 in 4.3 billion (section 13.7).
 - **DNS digest record: no secret.** The salt of the digest record is public by design, so a targeted search finds an account behind a digest for some hundreds to some thousands of euros of computing (section 9). The commitment of the transparency log is built differently, with a secret salt, and the two never share a salt (section 14.13).
 - **Transparency log (draft 3).** Equivocation, hidden entries, flooding, stolen keys and timing: section 14.13.
+- **Invoice signature (draft 4).** Replay, a stolen key, the visible PDF text, and what it is in law: section 15.7.
 - **The algorithm.** Ed25519 only. A reader MUST refuse any other `alg` in a 1.0 or 1.1 signature. A later version can add algorithms; an eIDAS seal (X.509) would be a new signature kind beside the domain key.
 
 ## 12. Test vectors
@@ -692,6 +765,9 @@ example lists. `digest` in `test/vectors.json` holds the DNS digest vectors of s
 under a fixed salt, records made from the examples, and records a reader must read,
 refuse or ignore, with the result of each value checked. Both implementations
 reproduce them. `log` holds the transparency log vectors of section 14 (section 14.14).
+`invoice` holds the invoice signature vectors of section 15 (section 15.8), and `euid` the
+EUID vectors of section 3.2.1: EUIDs that match with their parts, EUIDs that must be
+refused, and German EUIDs beside a register number with the warnings a reader gives.
 
 ## 13. DNS digest record (draft 2)
 
@@ -1237,3 +1313,175 @@ as written, with status and warning codes (a current file, a recent change, an o
 a forged file, a revoked signing key, a broken chain, a changed commitment, a reset).
 Both implementations reproduce them. The signature lines in the file are written with the
 JSON escape `\u2014`.
+
+## 15. Invoice signature (draft 4)
+
+### 15.1 Purpose
+
+A BIX file says which accounts a company is paid to. An invoice says where this one
+payment goes. The fraud of section 8 also comes as a single invoice: a genuine invoice
+intercepted in the mail, its account changed, sent on. An invoice signature is a detached
+signature by the domain's key (section 6) over one e-invoice. It binds the exact bytes of
+the invoice XML to the domain, and repeats in clear the business terms a receiver checks
+before it pays: invoice number, date, seller, payment accounts and amount due.
+
+It is optional. It never changes the invoice: the XML stays byte for byte as the seller
+made it, so validation against EN 16931 and the original that § 14 UStG and the GoBD
+require stay untouched. It travels as a file of its own beside the invoice.
+
+### 15.2 What is signed
+
+The **statement** is one JSON object:
+
+| Member | Required | Content |
+|---|---|---|
+| `xml` | yes | SHA-256 over the exact bytes of the e-invoice XML, 64 lower-case hex digits: the XRechnung file (UBL or CII), or the XML embedded in a ZUGFeRD or Factur-X PDF as the embedded file holds it after its filters are decoded. |
+| `pdf` | no | SHA-256 over the bytes of the PDF as sent. Only in a signature that travels outside the PDF (section 15.4); never in a signature embedded in the PDF, since embedding changes the PDF. |
+| `format` | no | The format, as a value of section 3.3: `xrechnung-ubl`, `xrechnung-cii`, `zugferd-en16931`, `factur-x-en16931` and so on. |
+| `number` | yes | BT-1 Invoice number. |
+| `issued` | yes | BT-2 Invoice issue date, `YYYY-MM-DD`. |
+| `seller` | yes | `name` (BT-27 Seller name, required), `vatId` (BT-31 Seller VAT identifier, without spaces), `taxNumber` (BT-32 Seller tax registration identifier), `legalId` (BT-30 Seller legal registration identifier). `name` and `vatId` are as in the XML (`vatId` present exactly when the XML has BT-31); the other two MAY be left out. |
+| `accounts` | if the XML has BT-84 | BT-84 Payment account identifier of every payment instruction, upper case, only `A-Z 0-9` (the normalisation of the digest tag `iban`, section 13.3), each once, sorted. At most 10. Absent when the XML has none, as with a direct debit. |
+| `due` | yes | `amount`: BT-115 Amount due for payment, as a decimal text with exactly two decimals and a minus sign if negative (`"1190.00"`, `"-50.00"`); `currency`: BT-5 Invoice currency code. |
+| `bix` | no | The content hash (section 2.2) of the seller's BIX file this invoice goes with. |
+
+Values are copied from the XML with white space at both ends dropped and inner runs of
+white space made one space. A CII date of format `102` (`20261214`) is written
+`2026-12-14`. Where the XML holds each term is given by EN 16931-1 and its syntax
+bindings (CEN/TS 16931-3-2 for UBL, CEN/TS 16931-3-3 for CII); the reference code
+(`tool/src/invoice-sig.ts`) reads them from UBL `Invoice` and `CreditNote` and from CII
+`CrossIndustryInvoice`.
+
+The **signature** is an entry of the form of section 5.1 (`alg`, `domain`, `kid`, `key`,
+`at`, `sig`), Ed25519 as everywhere in this specification. The signed message is the bytes
+of `BIX1-invoice`, one line feed (U+000A), and the canonical form (section 2.1) of:
+
+```json
+{ "alg": "...", "at": "...", "domain": "...", "invoice": <the statement>, "key": "...", "kid": "..." }
+```
+
+The prefix separates it from the signature of a BIX file (`BIX1`, section 5.2) and from a
+log entry (`BIX1L`, section 14.4): a signature of one kind never verifies as another. The
+statement holds a hash of the XML, so a signature fits one invoice only.
+
+### 15.3 The signature file
+
+```json
+{
+  "bixsig": "1.1",
+  "invoice": {
+    "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+    "format": "xrechnung-ubl",
+    "number": "RE-2026-0042",
+    "issued": "2026-12-14",
+    "seller": { "name": "Muster GmbH", "vatId": "DE123456789", "taxNumber": "30/123/45678", "legalId": "HRB 123456 B" },
+    "accounts": ["DE89370400440532013000"],
+    "due": { "amount": "1190.00", "currency": "EUR" },
+    "bix": "211df962142520ab..."
+  },
+  "signatures": [{ "alg": "Ed25519", "domain": "muster-gmbh.example", "kid": "56475aa75463474c", "key": "...", "at": "2026-12-14T10:00:00Z", "sig": "..." }]
+}
+```
+
+1. One JSON object, UTF-8, the rules of section 1 items 5 and 6 and of section 2.1 for its strings. The file name ends in `.bixsig`; the media type is `application/vnd.taktwert.bixsig+json`, provisional like that of section 1.
+2. `bixsig` is `"1.1"`. A reader refuses a version that does not start with `1.`, and reads a later `1.x` by these rules, ignoring members it does not know. In a `"1.1"` file no other member is allowed than those named here.
+3. `invoice` is the statement of section 15.2. `signatures` holds 1 to 4 signatures, for a company that changes keys.
+4. A file that breaks these rules is malformed: the result is `invalid` with the reason `malformed` (section 15.5).
+
+### 15.4 Where it travels
+
+The signature never goes into the XML. A signature inside the XML would change the bytes
+it signs, and the XML is the invoice.
+
+- **ZUGFeRD or Factur-X PDF.** As an embedded file beside the XML, in the way section 10 gives for a BIX file: in the `EmbeddedFiles` name tree and the `AF` list of the catalogue, `AFRelationship` `Supplement`, the media type as `Subtype`. Its name is the name of the XML and `.bixsig`: `factur-x.xml.bixsig` (`zugferd-invoice.xml.bixsig`, `xrechnung.xml.bixsig` for the older names). The XML, its name and its relationship stay as they are. The seller's BIX file MAY sit beside both. Such a signature carries no `pdf`. It is embedded before the PDF is signed or sealed, if it is, and before the invoice is sent: the PDF as sent is the original.
+- **XRechnung or other XML.** As a file beside the XML, named after it: `RE-2026-0042.xml.bixsig`. In a mail both are attachments.
+- **A PDF, signed from outside.** A signature file beside a PDF MAY carry `pdf`; then it also binds the PDF as sent, including its visible text. Its name is the name of the PDF and `.bixsig`.
+- **Mail.** As an attachment, under the names above. A transport that carries only the XML, such as Peppol, carries no signature; a receiver then gets the invoice unsigned. This specification does not put the signature into the UBL document (for example as an attachment reference), because that changes the XML.
+
+### 15.5 What a receiver checks
+
+A receiver that implements this section judges an invoice and its signature file, if any:
+
+1. **Find.** Inside a PDF: the XML under the names of section 15.4, and the embedded file named after it with `.bixsig`. For an XML: the file beside it named after it. A file given by the person counts as well.
+2. **Each signature.** Whether it holds (section 5.3, over the message of section 15.2), and the keys of its domain, by sections 6 and 7 unchanged: key file or DNS record, `from`, `until`, `revoked`, the one-day cache of section 11. Each signature gets a result and reason code of the table of section 7.
+3. **The invoice.** Compute SHA-256 over the XML bytes and compare with `xml`. If the signature file travelled beside a PDF and has `pdf`, compare that too. Read the business terms of section 15.2 from the XML and compare each with the statement: `number`, `issued`, `seller.name`, `seller.vatId` exactly; `seller.taxNumber` and `seller.legalId` if the statement has them; `accounts` as a set; `due.amount` by value (`1190`, `1190.0` and `1190.00` are equal); `due.currency` exactly.
+
+The result, first rule that applies:
+
+| Result | When | Reason code |
+|---|---|---|
+| `unsigned` | No signature file. | |
+| `invalid` | The signature file is malformed (section 15.3). | `malformed` |
+| `invalid` | A signature does not hold. | `signature-broken` |
+| `revoked` | A signature's key is `revoked` by its domain. | `key-revoked` |
+| `invalid` | A signature's key is not published, past `until`, or younger than the signature. | `key-not-published`, `key-expired`, `key-not-yet-valid` |
+| `mismatch` | The XML hash differs from `xml`. | `xml-hash-differs` |
+| `mismatch` | The PDF hash differs from `pdf`. | `pdf-hash-differs` |
+| `mismatch` | The XML cannot be read as an EN 16931 invoice. | `xml-unreadable` |
+| `mismatch` | A business term of the statement differs from the XML. | `values-differ`, with the members that differ |
+| `confirmed` | At least one signature is confirmed (section 7). | |
+| `unknown-key` | Otherwise: every signature holds, and the keys of its domain are not available. | |
+
+What a reader shows and does:
+
+- **`confirmed`**: "Invoice signed by muster-gmbh.example." It names the domain, as section 7 does; never just "verified".
+- **`unknown-key`**: the invoice is whole, but nothing ties the key to the domain.
+- **`unsigned`**: as today. Most invoices will be unsigned; that alone is no reason for distrust.
+- **`invalid`, `revoked`, `mismatch`**: a signature that does not fit the invoice it came with is a sign of tampering, worse than none. The reader MUST NOT treat the invoice as signed, and SHOULD stop the payment until it is confirmed by phone on a number already known.
+
+In every case the receiver pays from the values of the XML (section 15.7).
+
+### 15.6 The invoice and the held file
+
+The result of section 15.5 says who signed this invoice. It does not say that the account
+is the seller's. The account rules of section 8 stay in charge:
+
+| Code | When | Weight |
+|---|---|---|
+| `invoice-iban-not-in-file` | An account of the invoice (BT-84) is not among the IBANs of the BIX file the receiver holds for the seller. Whatever the result of section 15.5, `confirmed` included. | Stop. Confirm by phone, on a number already known, before paying. As `iban-changed-unproven`. |
+| `invoice-no-file-held` | The receiver holds no file of the seller, and the invoice names an account. | Note: the account is confirmed by nothing the receiver holds. Confirm a first payment by a way already known. |
+| `invoice-seller-differs` | The VAT ID of the invoice (BT-31) differs from that of the held file, or, if one of them has none, the seller name differs. | Stop: the invoice may not be from this seller. |
+| `invoice-domain-differs` | The invoice is signed, and no signature is from a domain that signed the held file or that the receiver knows as the seller's. | Tell the person, and show the domain. A look-alike domain can publish a key too. |
+| `invoice-card-differs` | The statement has `bix`, and it is not the hash of the held file. | Note: ask the seller for its current file. |
+
+**An invoice signature never brings in an account.** A thief of the signing key can sign
+an invoice to his own account as easily as a BIX file. Section 8 lets a confirmed new file
+change the IBANs with a note (`iban-changed`), and the transparency log adds the recent
+window (section 14.7); a single invoice gets neither. A new account reaches the receiver
+only through a new BIX file, judged by section 8 (and, where used, sections 13 and 14).
+An invoice whose account is not in the held file gets `invoice-iban-not-in-file` even when
+its signature is confirmed. If the PDF carries a new BIX file beside the invoice, the
+reader judges that file first by sections 7 and 8, and its warnings apply to it.
+
+**The log (optional).** A receiver that implements section 14 MAY also check the signing
+key of an invoice against the domain's log: a key in `revoked` of an entry makes the
+invoice signature `revoked`, as `key-revoked-in-log` does for a file. The accounts of an
+invoice cannot be checked against the payment commitment directly, because the salt is in
+the BIX file; the receiver checks the held file against the log (section 14.7), and the
+invoice against the held file (above).
+
+### 15.7 Security considerations
+
+- **Replay onto another invoice.** The statement holds the SHA-256 of the exact XML bytes. A signature copied to another invoice, or to the same invoice with one character changed, gives `xml-hash-differs`. A signature copied to another domain does not hold, because the domain is in the signed message.
+- **A stolen key.** The thief can sign invoices that verify as `confirmed` until the company revokes the key (section 11). Section 15.6 is why that does not move money: the account of such an invoice is not in the held file, and the receiver calls. Revocation turns every invoice under the key into `revoked`, whatever its date.
+- **The visible text of the PDF.** In a ZUGFeRD or Factur-X invoice the XML is the invoice; the PDF page is a picture of it. An attacker who leaves the XML and the signature alone and edits the page (another IBAN in the footer, another amount) passes the check of section 15.5, because the signature covers the XML, not the page. So a receiver MUST pay from the values of the XML: the accounts of BT-84 and the amount of BT-115, which the statement repeats and the check confirms. It MUST NOT take an account from the page, from OCR of the page, or from the mail text. A reader SHOULD show the values of the XML beside the page and say which is binding. A signature with `pdf` (section 15.4) also covers the page, but only where it travels outside the PDF.
+- **Values in clear.** `accounts` and `due` are in the statement so that a receiver can show and compare them without trusting its own reading of a long XML, and so that tools that cannot parse XML can still match a payment. They bind nothing the hash does not already bind. A statement whose values differ from its own XML is `mismatch`, even though the hash fits: the signer contradicted itself, and the receiver asks.
+- **Old invoices.** A genuine signed invoice paid twice is a matter for the receiver's own records (the invoice number and the content hash identify it), as with any invoice. The signature does not expire with the invoice; `at` proves no time (section 7).
+- **What it is in law.** An invoice signature is a plain electronic signature of the seller's domain key, in substance close to an electronic seal (Article 3(25) of Regulation (EU) No 910/2014, eIDAS) but neither an advanced nor a qualified electronic seal: no certificate ties the key to the company, only the domain does (section 11). It is an integrity and origin proof among others. § 14 Abs. 3 UStG requires that the authenticity of origin, the integrity of content and the legibility of an invoice be ensured, and leaves the method to the business: any internal control procedure that creates a reliable audit trail between invoice and supply will do. A qualified electronic signature and EDI are named there as ways in which authenticity and integrity count as ensured; they are not required. So an invoice without an invoice signature is as valid as before, and an invoice with one is not more valid in law. What the signature adds is a check a machine can make before a payment leaves.
+- **Archiving.** The receiver keeps the invoice as received, PDF with its embedded files or XML with its sidecar (GoBD). The signature file is part of what was received and is kept with it.
+
+### 15.8 Test vectors
+
+`invoice` in `test/vectors.json` holds: the two sample invoices of `examples/invoices/`
+(invented; shaped after XRechnung 3.0 UBL and ZUGFeRD 2.3 EN 16931 CII, not run through a
+validator) with their SHA-256 and the business terms read from them; two statements with
+their signature and signed message; and cases a receiver must judge as written, each with
+result, reason, differing members and warning codes: a signed UBL invoice, a signed CII
+invoice, the amount in the XML changed after signing, a statement that names another
+account than its XML, a new account signed with the domain key (confirmed, and
+`invoice-iban-not-in-file`), a statement edited after signing, keys not available, a
+revoked key, a forger's key, no signature, a look-alike domain, no held file, a statement
+naming another BIX file, and a malformed signature file. `examples/invoices/` also holds
+the signature file beside the UBL invoice and `RE-2026-0043.pdf`, a plain PDF (not PDF/A-3)
+that carries the CII invoice as `factur-x.xml`, the seller's BIX file and
+`factur-x.xml.bixsig`. Both implementations reproduce the vectors.

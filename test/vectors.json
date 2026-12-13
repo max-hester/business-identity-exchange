@@ -3789,5 +3789,1145 @@
         ]
       }
     ]
+  },
+  "invoice": {
+    "about": "Invoice signature vectors (spec section 15). The statement is signed over \"BIX1-invoice\\n\" + the canonical form of { alg, at, domain, invoice, key, kid }. xml in a case is the path of the sample invoice from the repository root; edit replaces the first occurrence of from by to in its bytes before the check. held is what the receiver keeps of the seller's file (section 8). Each case gives the result, the reason, the statement members that differ from the XML, and the warning codes.",
+    "samples": [
+      {
+        "file": "examples/invoices/RE-2026-0042.xml",
+        "sha256": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+        "values": {
+          "syntax": "ubl",
+          "number": "RE-2026-0042",
+          "issued": "2026-12-14",
+          "currency": "EUR",
+          "amount": "1190.00",
+          "accounts": [
+            "DE89370400440532013000"
+          ],
+          "seller": {
+            "name": "Muster GmbH",
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "legalId": "HRB 123456 B"
+          }
+        }
+      },
+      {
+        "file": "examples/invoices/RE-2026-0043.xml",
+        "sha256": "144f9a871f118f615d46ea6ebf637a56b61e9aee51db3fcb80173ce6d6ba9b4a",
+        "values": {
+          "syntax": "cii",
+          "number": "RE-2026-0043",
+          "issued": "2026-12-14",
+          "currency": "EUR",
+          "amount": "595.00",
+          "accounts": [
+            "DE89370400440532013000"
+          ],
+          "seller": {
+            "name": "Muster GmbH",
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "legalId": "HRB 123456 B"
+          }
+        }
+      }
+    ],
+    "statements": [
+      {
+        "statement": {
+          "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+          "format": "xrechnung-ubl",
+          "number": "RE-2026-0042",
+          "issued": "2026-12-14",
+          "seller": {
+            "name": "Muster GmbH",
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "legalId": "HRB 123456 B"
+          },
+          "accounts": [
+            "DE89370400440532013000"
+          ],
+          "due": {
+            "amount": "1190.00",
+            "currency": "EUR"
+          },
+          "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+        },
+        "signature": {
+          "alg": "Ed25519",
+          "domain": "muster-gmbh.example",
+          "kid": "56475aa75463474c",
+          "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+          "at": "2026-12-14T10:00:00Z",
+          "sig": "18Tk637TggrXhS56lB3TTMDMEcac_qVJynlv7jp4KvzjFwQMM685VVUvzQ3-FcevtgqyzJyAQYKiiG1gExE_DA"
+        },
+        "signedMessage": "BIX1-invoice\n{\"alg\":\"Ed25519\",\"at\":\"2026-12-14T10:00:00Z\",\"domain\":\"muster-gmbh.example\",\"invoice\":{\"accounts\":[\"DE89370400440532013000\"],\"bix\":\"211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb\",\"due\":{\"amount\":\"1190.00\",\"currency\":\"EUR\"},\"format\":\"xrechnung-ubl\",\"issued\":\"2026-12-14\",\"number\":\"RE-2026-0042\",\"seller\":{\"legalId\":\"HRB 123456 B\",\"name\":\"Muster GmbH\",\"taxNumber\":\"30/123/45678\",\"vatId\":\"DE123456789\"},\"xml\":\"c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403\"},\"key\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"kid\":\"56475aa75463474c\"}"
+      },
+      {
+        "statement": {
+          "xml": "144f9a871f118f615d46ea6ebf637a56b61e9aee51db3fcb80173ce6d6ba9b4a",
+          "format": "zugferd-en16931",
+          "number": "RE-2026-0043",
+          "issued": "2026-12-14",
+          "seller": {
+            "name": "Muster GmbH",
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "legalId": "HRB 123456 B"
+          },
+          "accounts": [
+            "DE89370400440532013000"
+          ],
+          "due": {
+            "amount": "595.00",
+            "currency": "EUR"
+          },
+          "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+        },
+        "signature": {
+          "alg": "Ed25519",
+          "domain": "muster-gmbh.example",
+          "kid": "56475aa75463474c",
+          "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+          "at": "2026-12-14T10:00:00Z",
+          "sig": "-j5ZwfUraMObfJNX5VJNPNIL4ZCAuxZ6xi2EplYyz4QVS0A7dutyzqkQUmigxyN_wWhg2y-FTbFR1WvL5UxABQ"
+        },
+        "signedMessage": "BIX1-invoice\n{\"alg\":\"Ed25519\",\"at\":\"2026-12-14T10:00:00Z\",\"domain\":\"muster-gmbh.example\",\"invoice\":{\"accounts\":[\"DE89370400440532013000\"],\"bix\":\"211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb\",\"due\":{\"amount\":\"595.00\",\"currency\":\"EUR\"},\"format\":\"zugferd-en16931\",\"issued\":\"2026-12-14\",\"number\":\"RE-2026-0043\",\"seller\":{\"legalId\":\"HRB 123456 B\",\"name\":\"Muster GmbH\",\"taxNumber\":\"30/123/45678\",\"vatId\":\"DE123456789\"},\"xml\":\"144f9a871f118f615d46ea6ebf637a56b61e9aee51db3fcb80173ce6d6ba9b4a\"},\"key\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"kid\":\"56475aa75463474c\"}"
+      }
+    ],
+    "cases": [
+      {
+        "name": "XRechnung UBL, signed by the domain, key published",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "18Tk637TggrXhS56lB3TTMDMEcac_qVJynlv7jp4KvzjFwQMM685VVUvzQ3-FcevtgqyzJyAQYKiiG1gExE_DA"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "confirmed",
+        "differs": [],
+        "warnings": []
+      },
+      {
+        "name": "CII as in a ZUGFeRD PDF, signed by the domain",
+        "xml": "examples/invoices/RE-2026-0043.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "144f9a871f118f615d46ea6ebf637a56b61e9aee51db3fcb80173ce6d6ba9b4a",
+            "format": "zugferd-en16931",
+            "number": "RE-2026-0043",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "595.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "-j5ZwfUraMObfJNX5VJNPNIL4ZCAuxZ6xi2EplYyz4QVS0A7dutyzqkQUmigxyN_wWhg2y-FTbFR1WvL5UxABQ"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "confirmed",
+        "differs": [],
+        "warnings": []
+      },
+      {
+        "name": "the XML changed after signing: the amount due",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "edit": {
+          "from": "<cbc:PayableAmount currencyID=\"EUR\">1190.00</cbc:PayableAmount>",
+          "to": "<cbc:PayableAmount currencyID=\"EUR\">1910.00</cbc:PayableAmount>"
+        },
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "18Tk637TggrXhS56lB3TTMDMEcac_qVJynlv7jp4KvzjFwQMM685VVUvzQ3-FcevtgqyzJyAQYKiiG1gExE_DA"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "mismatch",
+        "reason": "xml-hash-differs",
+        "differs": [
+          "due.amount"
+        ],
+        "warnings": []
+      },
+      {
+        "name": "the statement names another account than the XML",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE02120300000000202051"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "BzW1Tl6DztkrafMLa-Xei1QT5QD3_eQZiUCp9QmtseHsyvOPpSk7GSatjpkOUSJOExkPDOUYl_vwaRLCdwFpAQ"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "mismatch",
+        "reason": "values-differ",
+        "differs": [
+          "accounts"
+        ],
+        "warnings": []
+      },
+      {
+        "name": "a new account, signed with the domain key: still stop (a stolen key must not bring in an account)",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "edit": {
+          "from": "DE89370400440532013000",
+          "to": "DE02120300000000202051"
+        },
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "721efd80446067b8f354c7244556dc44b75d2761571fdede9395bfa29c2ef975",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE02120300000000202051"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "K6IPOAgRgckaWkIuzncxvppQCGwbBsf3wn5V0iw6jXkmedY3YopFf_s025pdQrdrFpBSQtwvvZge18RAKijwAA"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "confirmed",
+        "differs": [],
+        "warnings": [
+          "invoice-iban-not-in-file"
+        ]
+      },
+      {
+        "name": "the statement edited after signing",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1910.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "18Tk637TggrXhS56lB3TTMDMEcac_qVJynlv7jp4KvzjFwQMM685VVUvzQ3-FcevtgqyzJyAQYKiiG1gExE_DA"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "invalid",
+        "reason": "signature-broken",
+        "differs": [
+          "due.amount"
+        ],
+        "warnings": []
+      },
+      {
+        "name": "the keys of the domain could not be looked up",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "18Tk637TggrXhS56lB3TTMDMEcac_qVJynlv7jp4KvzjFwQMM685VVUvzQ3-FcevtgqyzJyAQYKiiG1gExE_DA"
+            }
+          ]
+        },
+        "published": {},
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "unknown-key",
+        "differs": [],
+        "warnings": []
+      },
+      {
+        "name": "the domain has revoked the key",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "18Tk637TggrXhS56lB3TTMDMEcac_qVJynlv7jp4KvzjFwQMM685VVUvzQ3-FcevtgqyzJyAQYKiiG1gExE_DA"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01",
+              "revoked": true
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "revoked",
+        "reason": "key-revoked",
+        "differs": [],
+        "warnings": []
+      },
+      {
+        "name": "a forger signs in the name of the domain with his own key",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "24f6ed6acbfe1009",
+              "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "uKBr9z--Oxm_zsaC7SZtMlApTsnOEofVlF7v46R97ns4l5klxvAXVO4jPqGmJpa05lyvacqriAOnn2AAX3fICQ"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "invalid",
+        "reason": "key-not-published",
+        "differs": [],
+        "warnings": []
+      },
+      {
+        "name": "no signature",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "unsigned",
+        "differs": [],
+        "warnings": []
+      },
+      {
+        "name": "signed by a look-alike domain that publishes its key",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh-rechnung.example",
+              "kid": "24f6ed6acbfe1009",
+              "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "NJzc8Wyv5DMzCiKamhUrX8fmRJ933xpGwzqV3TkuezW23VSxu16LNNU9XsdVmBh8HpBMtsIOcUuhw15Q1_s0Bw"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh-rechnung.example": [
+            {
+              "kid": "24f6ed6acbfe1009",
+              "alg": "Ed25519",
+              "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "confirmed",
+        "differs": [],
+        "warnings": [
+          "invoice-domain-differs"
+        ]
+      },
+      {
+        "name": "no file of the seller is held",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "18Tk637TggrXhS56lB3TTMDMEcac_qVJynlv7jp4KvzjFwQMM685VVUvzQ3-FcevtgqyzJyAQYKiiG1gExE_DA"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "confirmed",
+        "differs": [],
+        "warnings": [
+          "invoice-no-file-held"
+        ]
+      },
+      {
+        "name": "a held file of an older revision: the signature names another card",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "qBW2FFVzvADn6aK9UnNn6PfCfXGJgdBBMyCAeO-UIzpkjc8jgQXlHX_e69ShCWbo8ollDvp8XAF2I6h6geJdDA"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "confirmed",
+        "differs": [],
+        "warnings": [
+          "invoice-card-differs"
+        ]
+      },
+      {
+        "name": "a malformed signature file: a member 1.1 does not know",
+        "xml": "examples/invoices/RE-2026-0042.xml",
+        "sig": {
+          "bixsig": "1.1",
+          "invoice": {
+            "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+            "format": "xrechnung-ubl",
+            "number": "RE-2026-0042",
+            "issued": "2026-12-14",
+            "seller": {
+              "name": "Muster GmbH",
+              "vatId": "DE123456789",
+              "taxNumber": "30/123/45678",
+              "legalId": "HRB 123456 B"
+            },
+            "accounts": [
+              "DE89370400440532013000"
+            ],
+            "due": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            },
+            "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+            "iban": "DE89370400440532013000"
+          },
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "domain": "muster-gmbh.example",
+              "kid": "56475aa75463474c",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "at": "2026-12-14T10:00:00Z",
+              "sig": "18Tk637TggrXhS56lB3TTMDMEcac_qVJynlv7jp4KvzjFwQMM685VVUvzQ3-FcevtgqyzJyAQYKiiG1gExE_DA"
+            }
+          ]
+        },
+        "published": {
+          "muster-gmbh.example": [
+            {
+              "kid": "56475aa75463474c",
+              "alg": "Ed25519",
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "from": "2026-12-01"
+            }
+          ]
+        },
+        "held": {
+          "hash": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb",
+          "revision": 1,
+          "name": "Muster GmbH",
+          "vatId": "DE123456789",
+          "ibans": [
+            "DE02500105170137075030",
+            "DE89370400440532013000"
+          ],
+          "signers": [
+            "muster-gmbh.example|A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ]
+        },
+        "today": "2026-12-15",
+        "result": "invalid",
+        "reason": "malformed",
+        "differs": [],
+        "warnings": []
+      }
+    ]
+  },
+  "euid": {
+    "about": "EUID vectors (spec section 3.2.1). valid gives the parts of each EUID and whether it has the German form; invalid must be refused. register gives the warnings for an EUID in entity.ids beside entity.register.number.",
+    "valid": [
+      {
+        "euid": "DEK1101R.HRB116737",
+        "country": "DE",
+        "register": "K1101R",
+        "number": "HRB116737",
+        "germanForm": true
+      },
+      {
+        "euid": "DEF1103R.HRB253966B",
+        "country": "DE",
+        "register": "F1103R",
+        "number": "HRB253966B",
+        "germanForm": true
+      },
+      {
+        "euid": "DEF1103R.HRB123456B",
+        "country": "DE",
+        "register": "F1103R",
+        "number": "HRB123456B",
+        "germanForm": true
+      },
+      {
+        "euid": "DEX1517R.VR1503KI",
+        "country": "DE",
+        "register": "X1517R",
+        "number": "VR1503KI",
+        "germanForm": true
+      },
+      {
+        "euid": "BEKBOBCE.1014.559.919",
+        "country": "BE",
+        "register": "KBOBCE",
+        "number": "1014.559.919",
+        "germanForm": false
+      },
+      {
+        "euid": "HUOCCSZ.01-09-123456",
+        "country": "HU",
+        "register": "OCCSZ",
+        "number": "01-09-123456",
+        "germanForm": false
+      },
+      {
+        "euid": "ROONRC.J40/1234/2020",
+        "country": "RO",
+        "register": "ONRC",
+        "number": "J40/1234/2020",
+        "germanForm": false
+      },
+      {
+        "euid": "ELGEMI.077700527000",
+        "country": "EL",
+        "register": "GEMI",
+        "number": "077700527000",
+        "germanForm": false
+      },
+      {
+        "euid": "MTROC.C22796",
+        "country": "MT",
+        "register": "ROC",
+        "number": "C22796",
+        "germanForm": false
+      },
+      {
+        "euid": "CYDRCOR.HE139104",
+        "country": "CY",
+        "register": "DRCOR",
+        "number": "HE139104",
+        "germanForm": false
+      },
+      {
+        "euid": "DKCVR.11845118",
+        "country": "DK",
+        "register": "CVR",
+        "number": "11845118",
+        "germanForm": false
+      }
+    ],
+    "invalid": [
+      {
+        "euid": "DE K1101R.HRB116737",
+        "why": "a space"
+      },
+      {
+        "euid": "DEK1101R HRB116737",
+        "why": "no full stop"
+      },
+      {
+        "euid": "DEK1101R.HRB 116737",
+        "why": "a space in the number"
+      },
+      {
+        "euid": "GRGEMI.077700527000",
+        "why": "Greece is EL in BRIS, not GR"
+      },
+      {
+        "euid": "USABC.123",
+        "why": "not a country connected to BRIS"
+      },
+      {
+        "euid": "DE.HRB116737",
+        "why": "no register identifier"
+      },
+      {
+        "euid": "DEK1101R.",
+        "why": "no number"
+      },
+      {
+        "euid": "dek1101r.HRB116737",
+        "why": "lower-case country and register"
+      },
+      {
+        "euid": "DEK1101R.-HRB116737",
+        "why": "the number starts with a hyphen"
+      },
+      {
+        "euid": "DEK1101R.111111111111111111111111111111111111111111111111111111111111111111111111",
+        "why": "longer than 80 characters"
+      }
+    ],
+    "register": [
+      {
+        "euid": "DEF1103R.HRB123456B",
+        "register": "HRB 123456 B",
+        "warnings": []
+      },
+      {
+        "euid": "DEF1103R.HRB123457B",
+        "register": "HRB 123456 B",
+        "warnings": [
+          "euid-register-differs"
+        ]
+      },
+      {
+        "euid": "DEK1101R.GnR42",
+        "register": "GnR 42",
+        "warnings": []
+      },
+      {
+        "euid": "BEKBOBCE.1014.559.919",
+        "register": "HRB 123456 B",
+        "warnings": []
+      },
+      {
+        "euid": "DEF1103R HRB123456B",
+        "register": "HRB 123456 B",
+        "warnings": [
+          "euid-malformed"
+        ]
+      },
+      {
+        "euid": "DEF1103R.HRB123456B",
+        "warnings": []
+      }
+    ]
   }
 }

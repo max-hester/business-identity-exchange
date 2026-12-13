@@ -1,0 +1,33 @@
+{
+  "bixsig": "1.1",
+  "invoice": {
+    "xml": "c9cf2ea5ae04ae79841f737f616ce1137ed542bbde61abed305de3b97b7ea403",
+    "format": "xrechnung-ubl",
+    "number": "RE-2026-0042",
+    "issued": "2026-12-14",
+    "seller": {
+      "name": "Muster GmbH",
+      "vatId": "DE123456789",
+      "taxNumber": "30/123/45678",
+      "legalId": "HRB 123456 B"
+    },
+    "accounts": [
+      "DE89370400440532013000"
+    ],
+    "due": {
+      "amount": "1190.00",
+      "currency": "EUR"
+    },
+    "bix": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+  },
+  "signatures": [
+    {
+      "alg": "Ed25519",
+      "domain": "muster-gmbh.example",
+      "kid": "56475aa75463474c",
+      "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+      "at": "2026-12-14T10:00:00Z",
+      "sig": "18Tk637TggrXhS56lB3TTMDMEcac_qVJynlv7jp4KvzjFwQMM685VVUvzQ3-FcevtgqyzJyAQYKiiG1gExE_DA"
+    }
+  ]
+}

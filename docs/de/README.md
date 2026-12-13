@@ -202,6 +202,36 @@ meisten Betrugsfälle. Sie selbst, oder ein Dienst, beobachten das Log auf Eintr
 Ihrer Domain: Ein Eintrag, den Sie nicht gemacht haben, heißt, Ihr Schlüssel ist gestohlen.
 Ein Log wird noch nicht betrieben; Format, Regeln und Testvektoren stehen.
 
+### Kann ich eine einzelne Rechnung signieren?
+
+Ja, seit 1.1 Draft 4 (Spezifikation, Abschnitt 15; freiwillig). Der Schlüssel Ihrer
+Domain signiert eine kurze Erklärung zu einer E-Rechnung: den SHA-256 des genauen XML und
+im Klartext Rechnungsnummer, Datum, Verkäufer, die Konten, auf die gezahlt werden soll
+(BT-84), und den fälligen Betrag (BT-115). Die Signatur ist eine eigene Datei. In einer
+ZUGFeRD- oder Factur-X-PDF liegt sie neben `factur-x.xml` als `factur-x.xml.bixsig`, neben
+einer XRechnung als `rechnung.xml.bixsig`. Das XML bleibt unberührt, die Prüfung nach
+EN 16931 und das archivierte Original bleiben, wie sie sind. Der Empfänger prüft die
+Signatur gegen Ihre Domain, rechnet den Hash nach und vergleicht Konten und Betrag mit dem
+XML. Ein geändertes XML oder eine von einer anderen Rechnung kopierte Signatur fällt durch.
+
+Zwei Dinge leistet sie nicht. Sie führt kein neues Konto ein: Ein Konto, das nicht in der
+Datei steht, die Ihr Partner von Ihnen hat, heißt weiter erst anrufen, signiert oder nicht,
+denn wer Ihren Schlüssel stiehlt, kann auch eine Rechnung signieren. Und sie ist kein
+qualifiziertes elektronisches Siegel: § 14 Abs. 3 UStG überlässt Ihnen, wie Sie Echtheit
+der Herkunft und Unversehrtheit des Inhalts gewährleisten. Eine Rechnung ist ohne sie
+gültig und mit ihr nicht gültiger. Sie ist eine Prüfung, die eine Maschine macht, bevor das
+Geld abfließt.
+
+### Wofür ist die EUID?
+
+Die Europäische Einheitliche Kennung (EUID) bezeichnet ein Unternehmen in allen
+Unternehmensregistern der EU und des EWR, etwa `DEF1103R.HRB123456B` für HRB 123456 B beim
+Amtsgericht Charlottenburg. Seit 1.1 Draft 4 ist sie ein bekannter Eintrag in
+`entity.ids`, wie der LEI (Spezifikation, Abschnitt 3.2.1). Übernehmen Sie sie aus der
+BRIS-Suche des Europäischen Justizportals; bauen Sie sie nie aus dem Gerichtsnamen. Die
+EU-Business-Wallets erkennen juristische Personen an ihr, so kann ein Partner Ihre Datei
+einem Wallet-Nachweis Ihres Unternehmens zuordnen.
+
 ### Wer kann die Datei lesen?
 
 Jeder, der sie bekommt. Eine BIX-Datei ist nicht verschlüsselt, und eine Signatur

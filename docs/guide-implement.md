@@ -23,12 +23,14 @@ table of section 7 and the comparison of section 8.
 | [spec/mapping.md](../spec/mapping.md) | Each member against EN 16931 and vCard 4.0. |
 | [tool/src/bix.ts](../tool/src/bix.ts) | The format: canonical form, hash, name, validation, signing, verification, comparison, vCard. No file or network access. |
 | [tool/src/cli.ts](../tool/src/cli.ts) | The command line and the key lookup over HTTPS and DNS. |
-| [tool/src/pdf.ts](../tool/src/pdf.ts) | Attach to and extract from a PDF. |
+| [tool/src/pdf.ts](../tool/src/pdf.ts) | Attach to and extract from a PDF, including the invoice XML and its signature. |
+| [tool/src/tlog.ts](../tool/src/tlog.ts) | The transparency log (section 14). |
+| [tool/src/invoice-sig.ts](../tool/src/invoice-sig.ts) | The invoice signature (section 15): a small XML reader for UBL and CII, the statement, signing and the receiver's judgement. |
 | [test/vectors.json](../test/vectors.json) | Test vectors. |
 | [test/well-formed.json](../test/well-formed.json) | Files a 1.0 or 1.1 reader must accept or refuse. |
 | [test/check_vectors.py](../test/check_vectors.py) | A second implementation of the core in plain Python. |
 | [test/bix.test.ts](../test/bix.test.ts) | The tests of the reference tool. |
-| [examples](../examples/) | Unsigned, signed and tampered files, key files, a genuine and a forged change of bank details. |
+| [examples](../examples/) | Unsigned, signed and tampered files, key files, a genuine and a forged change of bank details, and two signed sample e-invoices in `examples/invoices/`. |
 
 ## 1. Read a file (sections 1, 3, 4)
 
@@ -308,6 +310,53 @@ The reference tool: `paymentCommitment`, `commitmentOf`, `signEntry`, `checkEntr
 `checkHistory` in `tool/src/tlog.ts`. It has no network code yet: submission, tiles and
 the domain list (14.5) are left to the product.
 
+## 7b. The EUID (section 3.2.1, draft 4)
+
+An entry of `entity.ids` with the scheme `EUID`. No new member, so a file with an EUID may
+say `1.0`. Check it against the pattern of section 3.2.1 (country codes of the registers
+connected to BRIS, a register identifier, a full stop, the number; at most 80 characters).
+One that does not match is ignored with `euid-malformed`, never a reason to refuse the
+file. For a German EUID compare the part after the full stop with `entity.register.number`
+in the normalisation of the digest tag `reg` (upper case, only `A-Z 0-9`): `DEF1103R.HRB123456B`
+and `HRB 123456 B` agree; otherwise warn `euid-register-differs`. Never compare the court,
+and never build an EUID from a court name. Reference: `parseEuid`, `euidValid`,
+`euidWarnings` in `tool/src/bix.ts`; vectors under `euid`.
+
+## 7c. The invoice signature (section 15, draft 4)
+
+Optional. A signature file (`.bixsig`) beside one e-invoice.
+
+**Reading the invoice.** Parse the XML with a parser that refuses a DOCTYPE and expands no
+external entity. Read BT-1, BT-2, BT-5, BT-27, BT-30, BT-31, BT-32, BT-84 and BT-115 from
+UBL `Invoice`/`CreditNote` or CII `CrossIndustryInvoice` (paths in `spec/mapping.md`). In
+a PDF, the XML is the embedded `factur-x.xml` (or `zugferd-invoice.xml`, `xrechnung.xml`),
+decoded, and the signature is the embedded file named after it with `.bixsig`. Hash the
+decoded bytes exactly; never re-serialise the XML.
+
+**The statement** (15.2). `xml` (SHA-256), optional `pdf` (only outside the PDF),
+`format`, `number`, `issued`, `seller` {`name`, `vatId`, `taxNumber`, `legalId`},
+`accounts` (normalised, unique, sorted), `due` {`amount` with two decimals, `currency`},
+optional `bix` (the content hash of the seller's file). Signed message:
+`"BIX1-invoice\n" + canonical({alg, at, domain, invoice: statement, key, kid})`, Ed25519.
+
+**Judging** (15.5). Each signature by the key rules of sections 6 and 7 unchanged. Then
+the hash of the XML (and of the PDF, for a sidecar with `pdf`), then each business term
+against the XML (`due.amount` by value). Results in this order: `invalid` (malformed,
+broken, key not published, expired, too young), `revoked`, `mismatch` (with the reason and
+the members that differ), `confirmed`, `unknown-key`; `unsigned` without a file. Treat
+`invalid`, `revoked` and `mismatch` as a sign of tampering.
+
+**Accounts** (15.6). Compare BT-84 with the IBANs of the held file: an account not in it
+gives `invoice-iban-not-in-file` with the weight of `iban-changed-unproven`, whatever the
+result, `confirmed` included. An invoice signature never brings in an account. Also
+`invoice-no-file-held`, `invoice-seller-differs`, `invoice-domain-differs`,
+`invoice-card-differs`. Pay from the XML values, never from the PDF page or the mail.
+
+The reference tool: `invoiceValues`, `invoiceStatement`, `signInvoice`,
+`invoiceSignedMessage`, `validateInvoiceSig`, `verifyInvoice` in
+`tool/src/invoice-sig.ts`; `attachInvoiceSignature` and `invoiceParts` in
+`tool/src/pdf.ts`; `bix invoice-sign` and `bix invoice-verify` on the command line.
+
 ## 8. Writing files
 
 - Write the payload with a higher `revision` each time. The issue day as a number (`20261205`) is allowed.
@@ -355,6 +404,15 @@ IBAN, unpublished tags, unknown tags, a split record, two records, a missing or 
 salt, upper-case or short digests, a repeated tag or digest, a bad `f`, a record over
 1,000 bytes and a tag with 21 digests.
 
+`log` holds the transparency log vectors (section 14.14). `invoice` holds the invoice
+signature vectors (section 15.8): `samples`, the two invoices of `examples/invoices/` with
+their SHA-256 and the business terms read from them; `statements`, each with its
+signature and signed message; and `cases`, each naming the XML (with an optional `edit`),
+the signature file, the published keys, the held file, and the expected `result`,
+`reason`, `differs` and warning codes. `euid` holds EUIDs that match (with their parts and
+whether they have the German form), EUIDs that must be refused, and German EUIDs beside a
+register number with the warnings.
+
 Reproduce every member of every case. That covers sections 2 and 5. It does not cover
 the lookup, the verification table or the comparison; test those against the files in
 [examples](../examples/) and the cases in [test/bix.test.ts](../test/bix.test.ts)
@@ -368,17 +426,19 @@ The test keys are public. A signature made with them proves nothing.
 [test/check_vectors.py](../test/check_vectors.py) is a second implementation of the
 core in plain Python with no packages: canonical form, hash, file name, signed
 message, Ed25519 verification after RFC 8032, the well-formed check for 1.0 and
-1.1 readers, the DNS digest record (normalisation, digest, parser, check), and the
-transparency log (commitment, entries, Merkle tree and proofs, checkpoints, history). The schema check reads the published schema files, so as a 1.0 reader it
+1.1 readers, the DNS digest record (normalisation, digest, parser, check), the
+transparency log (commitment, entries, Merkle tree and proofs, checkpoints, history), the
+EUID check, and the invoice signature (XML terms with the standard library's parser,
+statement, signature, judgement). The schema check reads the published schema files, so as a 1.0 reader it
 uses the frozen 1.0 schema. It shares no code with the TypeScript tool.
 
 ```
 $ python3 test/check_vectors.py
-python: 5 vectors, 42 well-formedness cases, 11 example files, 42 digest cases, 75 log cases, all reproduced
+python: 5 vectors, 42 well-formedness cases, 11 example files, 42 digest cases, 75 log cases, 18 invoice cases, 27 EUID cases, all reproduced
 ```
 
 `npm test` runs the TypeScript tests and then this check. Read the Python file first
-if you port BIX to another language: it is about 450 lines and shows the whole core.
+if you port BIX to another language: it is about 1,200 lines and shows the whole core.
 
 ## Try the lookup locally
 
@@ -433,6 +493,8 @@ A reader:
 - [ ] Compares full hashes, never the eight digits of the name.
 - [ ] Escapes text from a file before showing it.
 - [ ] If it reads DNS digest records: reproduces the `digest` vectors; keeps the result of section 7 unchanged; names the domain with every DNS confirmation and never says "valid" for it; stops on `iban-not-in-dns`; never takes the domain for IBAN continuity from the new file.
+- [ ] Ignores an EUID that does not match the pattern of section 3.2.1 with `euid-malformed`, and warns `euid-register-differs` for a German EUID whose number differs from `entity.register.number`; reproduces the `euid` vectors.
+- [ ] If it checks invoice signatures: reproduces the `invoice` vectors; hashes the exact XML bytes; refuses a DOCTYPE; compares the business terms with the XML; gives the results and reasons of section 15.5; gives `invoice-iban-not-in-file` for an account not in the held file even when the signature is confirmed; pays from the XML values only.
 - [ ] If it reads a transparency log: reproduces the `log` vectors; checks inclusion, the entry rules and the `prev` chain; keeps the newest checkpoint per log and checks consistency; stops on `payment-not-in-log`; warns inside the recent window; fails open with a visible notice when the log cannot be reached; never lets a log match change the result of section 7.
 
 A writer:
@@ -446,6 +508,8 @@ A writer:
 - [ ] Keeps the private key out of the file, the mail system and backups that others can read.
 - [ ] Embeds in a PDF before the PDF is signed or sealed.
 - [ ] If it publishes a DNS digest record: publishes it before the file, lists every account it asks to be paid to, updates it with each account change (and each file, if `f` is set), and leaves `iban` out for a private account.
+- [ ] If it signs invoices: never changes the XML; signs the message of section 15.2 with values copied from the XML; embeds the signature as `<xml name>.bixsig` with `AFRelationship` `Supplement` and without `pdf`, before the PDF is signed, sealed or sent; puts `pdf` only into a signature that travels outside the PDF.
+- [ ] Copies an EUID from the register, never builds one.
 - [ ] If it uses a transparency log: draws a new `trust.logSalt` with every change of accounts and only then; submits the entry before it sends the file; never puts the salt in a log or reuses the DNS digest salt; watches the log for entries under its domain.
 
 Comments and mistakes: open an issue at https://github.com/max-hester/business-identity-exchange.

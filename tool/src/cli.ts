@@ -49,12 +49,13 @@ import {
   type Problem,
   type PublishedKey,
 } from './bix.ts'
-import { attachBix, extractBix } from './pdf.ts'
+import { attachBix, attachInvoiceSignature, extractBix, invoiceParts } from './pdf.ts'
+import { invoiceSigName, invoiceStatement, parseInvoiceSig, serializeInvoiceSig, signInvoice, verifyInvoice, type InvoiceResult, type InvoiceSigFile } from './invoice-sig.ts'
 
 // The platform's scrypt is about a third faster than the pure one in bix.ts, and gives the same bytes.
 useScrypt((password, salt) => new Uint8Array(scryptSync(password, salt, DIGEST_SCRYPT.dkLen, { N: DIGEST_SCRYPT.N, r: DIGEST_SCRYPT.r, p: DIGEST_SCRYPT.p, maxmem: 64 * 1024 * 1024 })))
 
-const HELP = `bix -- Business Identity Exchange 1.1 draft 2 (reads 1.0 and 1.1)
+const HELP = `bix -- Business Identity Exchange 1.1 draft 4 (reads 1.0 and 1.1)
 
   bix new [--from draft.json] [--out dir]     make a .bix (asks questions without --from)
   bix revise old.bix --from draft.json        next revision, linked to the old one
@@ -77,12 +78,22 @@ const HELP = `bix -- Business Identity Exchange 1.1 draft 2 (reads 1.0 and 1.1)
   bix digest-check domain --iban DE.. [--vat ..] [--tax ..] [--bid ..] [--reg ..] [--peppol ..]
                    [--leitweg ..] [--cid ..] [--mail ..] [--json]
                                               check single values against the domain's digest record
+  bix invoice-sign invoice.xml|invoice.pdf --key file [--bix card.bix] [--format f] [--sidecar] [--out path]
+                                              sign an e-invoice: an XML gets a sidecar invoice.xml.bixsig;
+                                              a PDF gets the signature embedded beside its XML (with
+                                              --sidecar: a file beside the PDF that also hashes the PDF)
+  bix invoice-verify invoice.xml|invoice.pdf [--sig file.bixsig] [--held card.bix] [--domain d]
+                     [--offline] [--json]     check an invoice signature (section 15)
 
 A file is written as version 1.1 only if it uses a member that 1.1 adds; else as 1.0.
 
 verify ends with 0 = signed and confirmed by the domain, 1 = invalid or malformed,
 2 = signed but the key could not be looked up, 3 = unsigned. The DNS digest check
 does not change these codes.
+
+invoice-verify ends with 0 = signed and confirmed by the domain, 1 = invalid, revoked or
+not matching the invoice, 2 = signed but the key could not be looked up, 3 = unsigned.
+Warnings (such as an account not in the held file) do not change these codes.
 
 digest-check ends with 0 = every value matches, 1 = a value does not match,
 2 = the record could not be looked up or is malformed, 3 = no record, or a field
@@ -96,7 +107,7 @@ interface Args {
 function args(argv: string[]): Args {
   const rest: string[] = []
   const opt: Record<string, string | true> = {}
-  const flags = new Set(['offline', 'json', 'dns', 'help', 'force', 'new-salt', 'no-current', 'no-digest'])
+  const flags = new Set(['offline', 'json', 'dns', 'help', 'force', 'new-salt', 'no-current', 'no-digest', 'sidecar'])
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (!a.startsWith('--')) rest.push(a)
@@ -582,6 +593,101 @@ async function cmdDigestCheck(a: Args): Promise<number> {
   return c.values.some((v) => v.result === 'not-published') ? 3 : 0
 }
 
+// ---------------------------------------------------------------------------------------------
+// Invoice signatures (section 15)
+
+const isPdf = (path: string, bytes: Uint8Array): boolean => path.toLowerCase().endsWith('.pdf') || Buffer.from(bytes.subarray(0, 5)).toString('latin1') === '%PDF-'
+
+async function cmdInvoiceSign(a: Args): Promise<number> {
+  const path = a.rest[0]
+  if (!path) throw new Error('usage: bix invoice-sign invoice.xml|invoice.pdf --key file [--bix card.bix]')
+  const k = readKey(text(a.opt.key))
+  const bytes = new Uint8Array(readFileSync(path))
+  const card = text(a.opt.bix) ? (await readBix(text(a.opt.bix)!)).file : undefined
+  const opts = { format: text(a.opt.format), bix: card ? payloadHash(card.payload) : undefined }
+  const by = { domain: k.domain, privateKey: k.private, at: timestamp(new Date()) }
+  if (!isPdf(path, bytes)) {
+    const sig = signInvoice(invoiceStatement(bytes, opts), by)
+    say(writeOut(text(a.opt.out), invoiceSigName(basename(path)), serializeInvoiceSig(sig)))
+    return 0
+  }
+  const parts = await invoiceParts(bytes)
+  if (!parts.xml) throw new Error(`${path} carries no e-invoice XML (factur-x.xml, zugferd-invoice.xml or xrechnung.xml)`)
+  const xml = parts.xml.bytes
+  if (a.opt.sidecar) {
+    const sig = signInvoice(invoiceStatement(xml, { ...opts, pdf: bytes }), by)
+    say(writeOut(text(a.opt.out), invoiceSigName(basename(path)), serializeInvoiceSig(sig)))
+    return 0
+  }
+  if (parts.sig) throw new Error(`${path} already carries ${parts.sig.name}; sign the PDF before the signature is embedded, once`)
+  const sig = signInvoice(invoiceStatement(xml, opts), by)
+  const out = await attachInvoiceSignature(bytes, new TextEncoder().encode(serializeInvoiceSig(sig)), invoiceSigName(parts.xml.name), new Date())
+  say(writeOut(text(a.opt.out), path.replace(/(\.pdf)?$/i, '.signed.pdf'), out))
+  return 0
+}
+
+const INVOICE_TEXT: Record<InvoiceResult, string> = {
+  confirmed: 'INVOICE SIGNED, DOMAIN CONFIRMED',
+  'unknown-key': 'INVOICE SIGNED, KEY UNKNOWN',
+  mismatch: 'SIGNATURE DOES NOT MATCH THE INVOICE',
+  revoked: 'SIGNED WITH A REVOKED KEY',
+  invalid: 'INVALID SIGNATURE',
+  unsigned: 'INVOICE UNSIGNED',
+}
+
+async function cmdInvoiceVerify(a: Args): Promise<number> {
+  const path = a.rest[0]
+  if (!path) throw new Error('usage: bix invoice-verify invoice.xml|invoice.pdf [--sig file.bixsig]')
+  const bytes = new Uint8Array(readFileSync(path))
+  let xml: Uint8Array = bytes
+  let sigText: string | undefined
+  let pdf: Uint8Array | undefined
+  const sidecar = text(a.opt.sig) ?? (existsSync(invoiceSigName(path)) ? invoiceSigName(path) : undefined)
+  if (isPdf(path, bytes)) {
+    const parts = await invoiceParts(bytes)
+    if (!parts.xml) throw new Error(`${path} carries no e-invoice XML`)
+    xml = parts.xml.bytes
+    if (sidecar) {
+      sigText = readFileSync(sidecar, 'utf8')
+      pdf = bytes
+    } else if (parts.sig) sigText = new TextDecoder('utf-8', { fatal: true }).decode(parts.sig.bytes)
+  } else if (sidecar) sigText = readFileSync(sidecar, 'utf8')
+  let sig: InvoiceSigFile | undefined
+  if (sigText !== undefined) {
+    const parsed = parseInvoiceSig(sigText)
+    sig = parsed.file
+    if (parsed.problems.length) {
+      warn('The signature file is malformed:')
+      listProblems(parsed.problems)
+    }
+  }
+  const published: Record<string, PublishedKey[] | null> = {}
+  const notes: string[] = []
+  if (!a.opt.offline && sig && Array.isArray(sig.signatures))
+    for (const d of new Set(sig.signatures.map((s) => s?.domain).filter((x): x is string => typeof x === 'string'))) {
+      const l = await lookupKeys(d)
+      published[d] = l.keys
+      notes.push(l.keys ? `keys of ${d} from ${l.source}: ${l.note}` : `no keys found for ${d} (${l.note})`)
+    }
+  const held = text(a.opt.held) ? heldOf((await readBix(text(a.opt.held)!)).file) : undefined
+  const knownDomain = text(a.opt.domain) ? domainArg(text(a.opt.domain)!) : undefined
+  const v = verifyInvoice(sig, xml, { published, today: text(a.opt.today) ?? today(), pdf, held, knownDomain })
+  if (a.opt.json) say(JSON.stringify(v, null, 2))
+  else {
+    say(`${INVOICE_TEXT[v.result]}${v.reason && v.result !== 'confirmed' ? ` (${v.reason})` : ''}`)
+    const i = v.invoice
+    if (i) {
+      say(`  invoice   ${i.number ?? '?'} of ${i.issued ?? '?'}, from ${i.seller.name ?? '?'}${i.seller.vatId ? ` (${i.seller.vatId})` : ''}`)
+      say(`  pay       ${i.amount ?? '?'} ${i.currency ?? ''} to ${i.accounts.join(', ') || 'no account given'} -- pay from these XML values, not from the PDF text`)
+    } else say('  invoice   the XML could not be read')
+    for (const s of v.signatures) say(`  signature ${s.domain} (key ${s.kid}): ${s.result} -- ${REASON_TEXT[s.reason]}`)
+    if (v.differs.length) say(`  differs   the signature says other values than the XML: ${v.differs.join(', ')}`)
+    for (const n of notes) say(`  note      ${n}`)
+    for (const w of v.warnings) say(`  WARNING   ${w.text}`)
+  }
+  return { confirmed: 0, 'unknown-key': 2, unsigned: 3, mismatch: 1, revoked: 1, invalid: 1 }[v.result]
+}
+
 export async function main(argv: string[]): Promise<number> {
   try {
     const [cmd, ...more] = argv
@@ -606,6 +712,8 @@ export async function main(argv: string[]): Promise<number> {
     if (cmd === 'match') return await cmdMatch(a)
     if (cmd === 'digest') return await cmdDigest(a)
     if (cmd === 'digest-check') return await cmdDigestCheck(a)
+    if (cmd === 'invoice-sign') return await cmdInvoiceSign(a)
+    if (cmd === 'invoice-verify') return await cmdInvoiceVerify(a)
     if (cmd === 'hash' || cmd === 'name' || cmd === 'vcard') {
       if (!a.rest[0]) throw new Error(`usage: bix ${cmd} file.bix`)
       const { file } = await readBix(a.rest[0])

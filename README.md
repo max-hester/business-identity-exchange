@@ -57,7 +57,7 @@ that rule.
 | `spec/BIX-1.0.md` | Version 1.0, unchanged. |
 | `spec/bix-1.1.schema.json`, `spec/bix-1.0.schema.json` | JSON Schema of a file of each version. |
 | `spec/mapping.md` | Each member against EN 16931 and vCard. |
-| `examples/` | A GmbH, a sole trader, a town, and a construction firm with its certificates (1.1): unsigned, signed, tampered, a genuine and a forged change of bank details, and invented sample papers in `examples/documents/`. |
+| `examples/` | A GmbH, a sole trader, a town, and a construction firm with its certificates (1.1): unsigned, signed, tampered, a genuine and a forged change of bank details, and invented sample papers in `examples/documents/`, and two signed sample e-invoices (UBL and a PDF with CII) in `examples/invoices/`. |
 | `tool/` | The reference implementation in TypeScript and the `bix` command. |
 | `test/` | Test vectors, well-formedness cases, the tests, and a second implementation in Python. |
 | `docs/` | Guides for senders, receivers and developers, in English and German. |
@@ -78,6 +78,8 @@ that rule.
 - The default file name is the company name plus the first eight digits of that hash: `Muster-GmbH-211df962.bix`. Signing does not change it.
 - Signatures are Ed25519. The company publishes its public key at `https://<domain>/.well-known/bix-keys.json`, or in a DNS TXT record.
 - A check ends in one of four results: valid and confirmed by the domain, valid with an unknown key, unsigned, invalid.
+- Optional, since 1.1 draft 4: an invoice signature. The domain's key signs one e-invoice: the SHA-256 of the exact XML (XRechnung, or the XML inside a ZUGFeRD or Factur-X PDF) and, in clear, invoice number, date, seller, payment accounts and amount due. It travels beside the XML (`factur-x.xml.bixsig` inside the PDF, `rechnung.xml.bixsig` beside an XRechnung) and never changes it. A valid signature never brings in a new account: an account that is not in the held file still means a call first.
+- Since 1.1 draft 4: the EUID, the European Unique Identifier of the business registers (BRIS), as a known identifier beside LEI and GLN: `DEF1103R.HRB123456B`. It is the identifier the EU business wallets use for legal persons, so a file can be matched to a wallet attestation.
 - Optional, since 1.1 draft 3: a public transparency log of a domain's key and payment-data changes (RFC 9162 Merkle tree, C2SP checkpoints and tiles). Entries are signed by the domain's own key and hold a commitment to the accounts under a secret salt that only the file carries, never an IBAN. A receiver sees when the accounts last changed and is warned about a recent change; a company sees every entry made under its domain. No log is operated yet.
 - Optional, since 1.1 draft 2: a DNS digest record at `_bix-digest.<domain>` with short scrypt digests of single values. A receiver checks an IBAN, from an unsigned file or read off a plain PDF invoice, against the domain without any key. The file format does not change.
 
@@ -102,6 +104,9 @@ bix sha256 freistellung.pdf               # the hash to list a certificate under
 bix match Firma-xxxxxxxx.bix paper.pdf    # which listed document a PDF copy is
 bix digest Firma-xxxxxxxx.bix --new-salt  # the TXT record for _bix-digest.firma.de
 bix digest-check firma.de --iban DE...    # one IBAN against the domain's digest record
+bix invoice-sign rechnung.xml --key firma.de.bixkey   # writes rechnung.xml.bixsig
+bix invoice-sign rechnung.pdf --key firma.de.bixkey   # signature embedded beside factur-x.xml
+bix invoice-verify rechnung.pdf --held Firma-xxxxxxxx.bix
 ```
 
 ## Tests
@@ -122,5 +127,5 @@ The tool and the tests: MIT. See `LICENSE`. Anyone may implement the format.
 
 ## Status
 
-BIX 1.0 draft 1, 05.12.2026. BIX 1.1 draft 3, 14.12.2026 (draft 2 adds the DNS digest record, draft 3 the transparency log). No media type and no well-known path is registered yet. Comments
+BIX 1.0 draft 1, 05.12.2026. BIX 1.1 draft 4, 14.12.2026 (draft 2 adds the DNS digest record, draft 3 the transparency log, draft 4 the EUID and the invoice signature). No media type and no well-known path is registered yet. Comments
 are welcome as issues at https://github.com/max-hester/business-identity-exchange.

@@ -1139,6 +1139,57 @@ export function digestSummary(c: DigestCheck): string | null {
 }
 
 // ---------------------------------------------------------------------------------------------
+// EUID (spec 1.1 draft 4, section 3.2.1): the European Unique Identifier of BRIS, Implementing
+// Regulation (EU) 2021/1042, Annex, section 9, for the unique identifier of Article 16(1) of
+// Directive (EU) 2017/1132. It travels in entity.ids with the scheme EUID, like LEI and GLN.
+
+/** The country codes of the registers connected to BRIS: the EU (Greece as EL) and the EEA. */
+export const EUID_COUNTRIES = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'EL', 'ES', 'FI', 'FR', 'HR', 'HU', 'IE', 'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'] as const
+/**
+ * The form of an EUID: country code, register identifier, a full stop, the registration number as the
+ * register writes it (the number may hold full stops, hyphens and slashes, as in Belgium, Hungary and
+ * Romania). At most 80 characters.
+ */
+export const EUID_PATTERN = new RegExp(`^(${EUID_COUNTRIES.join('|')})([A-Z0-9_]{1,20})\\.([A-Za-z0-9][A-Za-z0-9./-]{0,56})$`)
+/** The German form, as BRIS shows it: court code (letter and four digits, a register letter), register type and number, no spaces. */
+export const EUID_PATTERN_DE = /^DE([A-Z][0-9]{4}[A-Z]?)\.((?:HRA|HRB|GnR|GsR|PR|VR)[0-9]+[A-Z]{0,4})$/
+
+/** The parts of an EUID, or null if it is not of the form of section 3.2.1. */
+export function parseEuid(euid: string): { country: string; register: string; number: string } | null {
+  const m = EUID_PATTERN.exec(euid)
+  return m && euid.length <= 80 ? { country: m[1], register: m[2], number: m[3] } : null
+}
+
+export function euidValid(euid: string): boolean {
+  return parseEuid(euid) !== null
+}
+
+/** The EUIDs of a payload: the ids entries with the scheme EUID. */
+export function euidsOf(p: BixPayload): string[] {
+  return (p.entity.ids ?? []).filter((x) => x.scheme === 'EUID').map((x) => x.id)
+}
+
+const regKey = (s: string): string => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
+
+/**
+ * Warnings about EUIDs: one that is not of the form (the reader ignores it), and a German one whose
+ * number differs from entity.register.number (compared as the digest tag reg compares, section 13.3).
+ */
+export function euidWarnings(p: BixPayload): Warning[] {
+  const out: Warning[] = []
+  for (const id of euidsOf(p)) {
+    const e = parseEuid(id)
+    if (!e) {
+      out.push({ code: 'euid-malformed', text: `The EUID ${id} is not of the form country code, register, full stop, number. It is ignored.` })
+      continue
+    }
+    const reg = p.entity.register?.number
+    if (e.country === 'DE' && reg && regKey(e.number) !== regKey(reg)) out.push({ code: 'euid-register-differs', text: `The EUID ${id} names the register number ${e.number}, the file ${reg}.` })
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------
 // Verification
 
 export type BixResult = 'confirmed' | 'unknown' | 'unsigned' | 'invalid'
@@ -1169,6 +1220,8 @@ export interface Warning {
     | 'value-not-in-dns'
     | 'file-not-current'
     | 'digest-record-invalid'
+    | 'euid-malformed'
+    | 'euid-register-differs'
   text: string
 }
 
@@ -1200,20 +1253,27 @@ const within = (host: string, domain: string): boolean => host === domain || hos
  * The result of the file: invalid if any signature is invalid; else confirmed if at least one is
  * confirmed; else unknown if there is a signature; else unsigned.
  */
+/**
+ * One signature judged by the table of section 7: `holds` is the result of section 5.3 for the
+ * signed message at hand. Shared by BIX files and invoice signatures (section 15), which follow the
+ * same key rules.
+ */
+export function judgeSignature(holds: boolean, s: Pick<BixSignature, 'domain' | 'kid' | 'key' | 'at'>, published: Record<string, PublishedKey[] | null | undefined>, today: string): SignatureVerdict {
+  const base = { domain: s.domain, kid: s.kid }
+  if (!holds) return { ...base, result: 'invalid', reason: 'signature-broken' }
+  const keys = published[s.domain]
+  if (!keys) return { ...base, result: 'unknown', reason: 'keys-not-available' }
+  const k = keys.find((x) => x.kid === s.kid && x.key === s.key)
+  if (!k) return { ...base, result: 'invalid', reason: 'key-not-published' }
+  if (k.revoked) return { ...base, result: 'invalid', reason: 'key-revoked' }
+  if (k.until && today > k.until) return { ...base, result: 'invalid', reason: 'key-expired' }
+  if (k.from && s.at.slice(0, 10) < k.from) return { ...base, result: 'invalid', reason: 'key-not-yet-valid' }
+  return { ...base, result: 'confirmed', reason: 'key-published' }
+}
+
 export function verify(file: BixFile, published: Record<string, PublishedKey[] | null | undefined>, today: string): Verdict {
   const hash = payloadHash(file.payload)
-  const signatures: SignatureVerdict[] = (file.signatures ?? []).map((s) => {
-    const base = { domain: s.domain, kid: s.kid }
-    if (!signatureHolds(file, s)) return { ...base, result: 'invalid', reason: 'signature-broken' }
-    const keys = published[s.domain]
-    if (!keys) return { ...base, result: 'unknown', reason: 'keys-not-available' }
-    const k = keys.find((x) => x.kid === s.kid && x.key === s.key)
-    if (!k) return { ...base, result: 'invalid', reason: 'key-not-published' }
-    if (k.revoked) return { ...base, result: 'invalid', reason: 'key-revoked' }
-    if (k.until && today > k.until) return { ...base, result: 'invalid', reason: 'key-expired' }
-    if (k.from && s.at.slice(0, 10) < k.from) return { ...base, result: 'invalid', reason: 'key-not-yet-valid' }
-    return { ...base, result: 'confirmed', reason: 'key-published' }
-  })
+  const signatures: SignatureVerdict[] = (file.signatures ?? []).map((s) => judgeSignature(signatureHolds(file, s), s, published, today))
   const result: BixResult = !signatures.length ? 'unsigned' : signatures.some((s) => s.result === 'invalid') ? 'invalid' : signatures.some((s) => s.result === 'confirmed') ? 'confirmed' : 'unknown'
 
   const warnings: Warning[] = []
@@ -1229,6 +1289,7 @@ export function verify(file: BixFile, published: Record<string, PublishedKey[] |
   }
   for (const d of p.documents ?? [])
     if (d.validUntil && today > d.validUntil) warnings.push({ code: 'document-expired', text: `The document ${d.type}${d.number ? ` ${d.number}` : ''} was valid until ${d.validUntil}.` })
+  warnings.push(...euidWarnings(p))
   return { result, hash, signatures, warnings }
 }
 

@@ -28,6 +28,7 @@ gets. So most members map to two business terms (BT): one for each side.
 | `entity.legalNotice` | BT-33 Seller additional legal information | -- | -- |
 | `entity.smallBusiness` | VAT category E with the exemption reason (BT-120, BT-121) | -- | -- |
 | `entity.ids[]` | BT-29 with scheme (BT-29-1): GLN 0088, LEI 0199, DUNS 0060 | BT-46 with scheme | -- |
+| `entity.ids[]` with scheme `EUID` (1.1 draft 4) | BT-30 Seller legal registration identifier, without scheme (no ISO 6523 code for the EUID was found) | BT-47 | -- |
 
 ## E-invoice
 
@@ -125,3 +126,19 @@ They are for the people and programs that set the relationship up.
 
 The vCard export also writes the content hash into the note (`BIX: <hash>`), so an
 address book entry can be traced to the file it came from.
+
+## Invoice signature (1.1 draft 4, section 15)
+
+The statement of an invoice signature repeats these business terms of the invoice it signs.
+
+| Statement member | EN 16931 | UBL | CII |
+|---|---|---|---|
+| `number` | BT-1 | `cbc:ID` | `rsm:ExchangedDocument/ram:ID` |
+| `issued` | BT-2 | `cbc:IssueDate` | `ram:IssueDateTime/udt:DateTimeString` (format 102) |
+| `seller.name` | BT-27 | `cac:AccountingSupplierParty/cac:Party/cac:PartyLegalEntity/cbc:RegistrationName` | `ram:SellerTradeParty/ram:Name` |
+| `seller.vatId` | BT-31 | `cac:PartyTaxScheme/cbc:CompanyID` with `cac:TaxScheme/cbc:ID` `VAT` | `ram:SpecifiedTaxRegistration/ram:ID` with `schemeID="VA"` |
+| `seller.taxNumber` | BT-32 | `cac:PartyTaxScheme/cbc:CompanyID` with another tax scheme | `ram:SpecifiedTaxRegistration/ram:ID` with `schemeID="FC"` |
+| `seller.legalId` | BT-30 | `cac:PartyLegalEntity/cbc:CompanyID` | `ram:SpecifiedLegalOrganization/ram:ID` |
+| `accounts` | BT-84 | `cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID` | `ram:PayeePartyCreditorFinancialAccount/ram:IBANID` (or `ram:ProprietaryID`) |
+| `due.amount` | BT-115 | `cac:LegalMonetaryTotal/cbc:PayableAmount` | `ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:DuePayableAmount` |
+| `due.currency` | BT-5 | `cbc:DocumentCurrencyCode` | `ram:InvoiceCurrencyCode` |

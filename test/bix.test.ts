@@ -14,6 +14,10 @@ import {
   BIX_SCHEMA_1_0,
   BIX_SCHEMA_1_1,
   DIGEST_SCRYPT,
+  EUID_PATTERN_DE,
+  euidValid,
+  euidWarnings,
+  parseEuid,
   b64u,
   checkDigest,
   digestRecord,
@@ -53,7 +57,8 @@ import {
   type DigestTag,
   type PublishedKey,
 } from '../tool/src/bix.ts'
-import { attachBix, embeddedFiles, extractBix } from '../tool/src/pdf.ts'
+import { attachBix, embeddedFiles, extractBix, invoiceParts } from '../tool/src/pdf.ts'
+import { invoiceSignedMessage, invoiceStatement, invoiceValues, normalizeAmount, parseInvoiceSig, parseXml, signInvoice, verifyInvoice } from '../tool/src/invoice-sig.ts'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { checkEntry, checkHistory, commitmentOf, consistencyProof, entryBytes, entrySignedMessage, inclusionProof, leafHash, merkleRoot, newLogSalt, noteVerifierKey, openCheckpoint, paymentCommitment, signCheckpoint, signEntry, verifyConsistency, verifyInclusion, type LogEntry } from '../tool/src/tlog.ts'
 
@@ -714,4 +719,172 @@ test('log: a file carrying logSalt is 1.1, and its commitment needs the salt', (
   assert.equal(versionFor(p), '1.1')
   assert.equal(commitmentOf(p, 'muster-gmbh.example'), L.commitments[0].commitment)
   assert.match(newLogSalt(), /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/)
+})
+
+// ---------------------------------------------------------------------------------------------
+// EUID (section 3.2.1) and invoice signatures (section 15)
+
+const inv = (JSON.parse(read('test/vectors.json')) as { invoice: any; euid: any })
+const bytesOf = (p: string): Uint8Array => new Uint8Array(readFileSync(join(root, p)))
+
+test('euid: the vectors are reproduced', () => {
+  for (const v of inv.euid.valid) {
+    assert.deepEqual(parseEuid(v.euid), { country: v.country, register: v.register, number: v.number }, v.euid)
+    assert.equal(EUID_PATTERN_DE.test(v.euid), v.germanForm, v.euid)
+  }
+  for (const v of inv.euid.invalid) assert.equal(euidValid(v.euid), false, `${v.euid}: ${v.why}`)
+  for (const v of inv.euid.register) {
+    const payload = { meta: { issued: '2026-12-14', revision: 1 }, entity: { name: 'Muster GmbH', address: { line1: 'Musterstraße 12', city: 'Berlin', country: 'DE' }, ...(v.register ? { register: { number: v.register } } : {}), ids: [{ scheme: 'EUID', id: v.euid }] } }
+    assert.deepEqual(euidWarnings(payload).map((w) => w.code), v.warnings, v.euid)
+  }
+})
+
+test('euid: an EUID needs no 1.1 member, and verify warns about a wrong one', () => {
+  const payload = structuredClone(load('examples/unsigned/' + GMBH).payload)
+  payload.entity.ids!.push({ scheme: 'EUID', id: 'DEF1103R.HRB123456B' })
+  assert.equal(versionFor(payload), '1.0')
+  assert.deepEqual(validate({ bix: '1.0', payload }, { reader: '1.0' }), [])
+  assert.deepEqual(verify({ bix: '1.0', payload }, {}, TODAY).warnings.map((w) => w.code), [])
+  payload.entity.ids![2].id = 'DEF1103R.HRB654321B'
+  assert.deepEqual(verify({ bix: '1.0', payload }, {}, TODAY).warnings.map((w) => w.code), ['euid-register-differs'])
+  payload.entity.ids![2].id = 'Amtsgericht Charlottenburg HRB 123456 B'
+  assert.deepEqual(verify({ bix: '1.0', payload }, {}, TODAY).warnings.map((w) => w.code), ['euid-malformed'])
+})
+
+test('invoice: samples, statements and signatures are reproduced', () => {
+  for (const s of inv.invoice.samples) {
+    const x = bytesOf(s.file)
+    assert.equal(hex(sha256(x)), s.sha256, s.file)
+    assert.deepEqual(JSON.parse(JSON.stringify(invoiceValues(x))), s.values, s.file)
+  }
+  for (const t of inv.invoice.statements) {
+    const sample = inv.invoice.samples.find((s: any) => s.sha256 === t.statement.xml)
+    assert.deepEqual(invoiceStatement(bytesOf(sample.file), { format: t.statement.format, bix: t.statement.bix }), t.statement)
+    assert.equal(new TextDecoder().decode(invoiceSignedMessage(t.statement, t.signature)), t.signedMessage)
+    const again = signInvoice(t.statement, { domain: t.signature.domain, privateKey: KEY.private, at: t.signature.at })
+    assert.deepEqual(again.signatures, [t.signature])
+    // A file signature over the same bytes after the file prefix does not verify: the prefixes separate them.
+    assert.equal(signatureHolds({ bix: '1.0', payload: t.statement } as any, t.signature), false)
+  }
+})
+
+test('invoice: the cases are judged as written', () => {
+  for (const c of inv.invoice.cases) {
+    let x = bytesOf(c.xml)
+    if (c.edit) x = new TextEncoder().encode(new TextDecoder().decode(x).replace(c.edit.from, c.edit.to))
+    const v = verifyInvoice(c.sig, x, { published: c.published, today: c.today, held: c.held, knownDomain: c.knownDomain })
+    assert.equal(v.result, c.result, c.name)
+    assert.equal(v.reason, c.reason, c.name)
+    assert.deepEqual(v.differs, c.differs, c.name)
+    assert.deepEqual(v.warnings.map((w) => w.code), c.warnings, c.name)
+  }
+})
+
+test('invoice: the sidecar of the example and the PDF of the example verify', async () => {
+  const held = heldOf(load('examples/signed/' + GMBH))
+  const side = parseInvoiceSig(read('examples/invoices/RE-2026-0042.xml.bixsig'))
+  assert.deepEqual(side.problems, [])
+  assert.equal(verifyInvoice(side.file, bytesOf('examples/invoices/RE-2026-0042.xml'), { published: published(), today: TODAY, held }).result, 'confirmed')
+
+  const pdf = bytesOf('examples/invoices/RE-2026-0043.pdf')
+  const parts = await invoiceParts(pdf)
+  assert.deepEqual(parts.all.map((f) => f.name).sort(), [GMBH, 'factur-x.xml', 'factur-x.xml.bixsig'])
+  assert.deepEqual(Buffer.from(parts.xml!.bytes), Buffer.from(bytesOf('examples/invoices/RE-2026-0043.xml')), 'the XML inside is the XML as written')
+  const sig = parseInvoiceSig(new TextDecoder().decode(parts.sig!.bytes))
+  assert.deepEqual(sig.problems, [])
+  assert.equal(sig.file.invoice.pdf, undefined, 'an embedded signature carries no PDF hash')
+  const v = verifyInvoice(sig.file, parts.xml!.bytes, { published: published(), today: TODAY, held })
+  assert.equal(v.result, 'confirmed')
+  assert.deepEqual(v.warnings, [])
+  assert.equal((await extractBix(pdf)).length, 1)
+})
+
+test('invoice: a sidecar beside a PDF also binds the PDF bytes', async () => {
+  const pdf = bytesOf('examples/invoices/RE-2026-0043.pdf')
+  const xml = (await invoiceParts(pdf)).xml!.bytes
+  const sig = signInvoice(invoiceStatement(xml, { pdf }), { domain: 'muster-gmbh.example', privateKey: KEY.private, at: '2026-12-14T10:00:00Z' })
+  assert.equal(verifyInvoice(sig, xml, { published: published(), today: TODAY, pdf }).result, 'confirmed')
+  const changed = Uint8Array.from(pdf)
+  changed[changed.length - 10] ^= 1
+  const v = verifyInvoice(sig, xml, { published: published(), today: TODAY, pdf: changed })
+  assert.equal(v.result, 'mismatch')
+  assert.equal(v.reason, 'pdf-hash-differs')
+})
+
+test('invoice: the XML reader refuses a DOCTYPE and reads entities, CDATA and default namespaces', () => {
+  const doctype = '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>'
+  assert.throws(() => invoiceValues(new TextEncoder().encode(doctype)), /DOCTYPE/)
+  const ubl = read('examples/invoices/RE-2026-0042.xml')
+    .replace(/<ubl:Invoice xmlns:ubl=/, '<Invoice xmlns=')
+    .replace('</ubl:Invoice>', '</Invoice>')
+    .replace('<cbc:ID>RE-2026-0042</cbc:ID>', '<cbc:ID><![CDATA[RE-2026-]]>&#48;042</cbc:ID>')
+  const v = invoiceValues(new TextEncoder().encode(ubl))
+  assert.equal(v.number, 'RE-2026-0042')
+  assert.equal(v.amount, '1190.00')
+  assert.throws(() => parseXml(new TextEncoder().encode('<a><b></a>')))
+  assert.throws(() => parseXml(new TextEncoder().encode('<a>&ext;</a>')), /entity/)
+  assert.equal(normalizeAmount('1190'), '1190.00')
+  assert.equal(normalizeAmount('-0.5'), '-0.50')
+  assert.equal(normalizeAmount('-0.00'), '0.00')
+  assert.equal(normalizeAmount('1.234'), null)
+})
+
+test('invoice: the command line signs an XML and a PDF, and checks them against a local key server', async () => {
+  const run = promisify(execFile)
+  const dir = mkdtempSync(join(tmpdir(), 'bix-invoice-'))
+  const bin = join(root, 'tool/bin/bix.mjs')
+  let keysBody = ''
+  const server = createServer((req, res) => {
+    if (req.url === '/.well-known/bix-keys.json' && keysBody) res.writeHead(200, { 'content-type': 'application/json' }).end(keysBody)
+    else res.writeHead(404).end()
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const env = { ...process.env, BIX_TEST_DNS: '{}', BIX_TEST_ORIGIN: `http://127.0.0.1:${(server.address() as { port: number }).port}` }
+  const bix = async (...argv: string[]): Promise<{ code: number; out: string }> => {
+    try {
+      const r = await run(process.execPath, [bin, ...argv], { cwd: dir, env })
+      return { code: 0, out: r.stdout }
+    } catch (e) {
+      const err = e as { code: number; stdout: string; stderr: string }
+      return { code: err.code, out: err.stdout + err.stderr }
+    }
+  }
+  try {
+    copyFileSync(join(root, 'examples/invoices/RE-2026-0042.xml'), join(dir, 'rechnung.xml'))
+    copyFileSync(join(root, 'examples/signed', GMBH), join(dir, GMBH))
+    assert.equal((await bix('invoice-verify', 'rechnung.xml', '--offline')).code, 3)
+    assert.equal((await bix('keygen', '--domain', 'muster-gmbh.example')).code, 0)
+    const signed = await bix('invoice-sign', 'rechnung.xml', '--key', 'muster-gmbh.example.bixkey', '--format', 'xrechnung-ubl')
+    assert.equal(signed.out.trim(), 'rechnung.xml.bixsig', signed.out)
+    assert.equal((await bix('invoice-verify', 'rechnung.xml', '--offline')).code, 2)
+    keysBody = (await bix('keys', '--key', 'muster-gmbh.example.bixkey')).out
+    const ok = await bix('invoice-verify', 'rechnung.xml')
+    assert.equal(ok.code, 0, ok.out)
+    assert.match(ok.out, /^INVOICE SIGNED, DOMAIN CONFIRMED/)
+    // The held file is signed with the test key, not with this new key: the domain is the same, so no warning.
+    const withHeld = await bix('invoice-verify', 'rechnung.xml', '--held', GMBH)
+    assert.equal(withHeld.code, 0, withHeld.out)
+    assert.doesNotMatch(withHeld.out, /WARNING/)
+
+    writeFileSync(join(dir, 'rechnung.xml'), read('examples/invoices/RE-2026-0042.xml').replace('1190.00</cbc:PayableAmount>', '1910.00</cbc:PayableAmount>'))
+    const bad = await bix('invoice-verify', 'rechnung.xml')
+    assert.equal(bad.code, 1)
+    assert.match(bad.out, /^SIGNATURE DOES NOT MATCH THE INVOICE \(xml-hash-differs\)/)
+
+    // A PDF that carries factur-x.xml: the signature goes in beside it, the XML stays byte for byte.
+    const doc = await pdfLib.PDFDocument.create()
+    doc.addPage([300, 200])
+    const cii = readFileSync(join(root, 'examples/invoices/RE-2026-0043.xml'))
+    await doc.attach(cii, 'factur-x.xml', { mimeType: 'text/xml', afRelationship: pdfLib.AFRelationship.Alternative })
+    writeFileSync(join(dir, 'zugferd.pdf'), await doc.save())
+    const embedded = await bix('invoice-sign', 'zugferd.pdf', '--key', 'muster-gmbh.example.bixkey')
+    assert.equal(embedded.out.trim(), 'zugferd.signed.pdf', embedded.out)
+    const parts = await invoiceParts(readFileSync(join(dir, 'zugferd.signed.pdf')))
+    assert.deepEqual(Buffer.from(parts.xml!.bytes), cii)
+    assert.equal(parts.sig!.name, 'factur-x.xml.bixsig')
+    assert.equal((await bix('invoice-verify', 'zugferd.signed.pdf')).code, 0)
+    assert.equal((await bix('invoice-sign', 'zugferd.signed.pdf', '--key', 'muster-gmbh.example.bixkey')).code, 1, 'signed once')
+  } finally {
+    server.close()
+  }
 })

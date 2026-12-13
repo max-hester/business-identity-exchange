@@ -6,6 +6,8 @@
 //   test/vectors.json          the test vectors a second implementation must reproduce, with the
 //                              DNS digest values, records and checks (spec section 13) under digest
 //   test/well-formed.json      files a reader must accept or refuse (tool/scripts/well-formed-cases.ts)
+//   examples/invoices/*.bixsig invoice signatures over the hand-written sample invoices (section 15),
+//                              and RE-2026-0043.pdf, a PDF carrying the CII invoice, the card and the signature
 //
 // The keys here are test keys. Their seeds are printed in test/vectors.json. Never trust a
 // signature made with them.
@@ -13,8 +15,11 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BIX_SCHEMA_1_0, BIX_SCHEMA_1_1, DIGEST_TAGS, b64u, canonical, checkDigest, digestRecord, digestValue, digestValuesOf, fileName, hex, keysFile, newKey, normalizeDigestValue, payloadHash, readDigestRecords, serialize, sign, signedMessage, unb64u, validate, versionFor, type BixFile, type BixPayload, type DigestTag } from '../src/bix.ts'
+import { BIX_SCHEMA_1_0, BIX_SCHEMA_1_1, DIGEST_TAGS, EUID_PATTERN_DE, b64u, euidWarnings, heldOf, parseEuid, canonical, checkDigest, digestRecord, digestValue, digestValuesOf, fileName, hex, keysFile, newKey, normalizeDigestValue, payloadHash, readDigestRecords, serialize, sign, signedMessage, unb64u, validate, versionFor, type BixFile, type BixPayload, type DigestTag, type PublishedKey } from '../src/bix.ts'
 import { checkEntry, checkHistory, checkpointText, consistencyProof, entryBytes, entrySignedMessage, inclusionProof, leafHash, LOG_COMMIT_PREFIX, merkleRoot, noteVerifierKey, paymentCommitment, signCheckpoint, signEntry, type LogEntry, type LogEntryBody } from '../src/tlog.ts'
+import { invoiceSignedMessage, invoiceStatement, invoiceSigName, invoiceValues, serializeInvoiceSig, signInvoice, verifyInvoice, type InvoiceSigFile } from '../src/invoice-sig.ts'
+import { attachBix, attachInvoiceSignature } from '../src/pdf.ts'
+import pdfLib from 'pdf-lib'
 import { wellFormedCases } from './well-formed-cases.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -23,6 +28,7 @@ const put = (path: string, body: string | Uint8Array): void => {
   writeFileSync(join(root, path), body)
 }
 const json = (v: unknown): string => JSON.stringify(v, null, 2) + '\n'
+const utf8 = (t: string): Uint8Array => new TextEncoder().encode(t)
 
 const seed = (start: number): Uint8Array => Uint8Array.from({ length: 32 }, (_, i) => start + i)
 const TEST_KEY = newKey(seed(0))
@@ -308,6 +314,130 @@ function logVectors(): unknown {
   }
 }
 
+// The invoice signature vectors (spec section 15): the sample invoices of examples/invoices (written
+// by hand, they are sources), their statements, signatures and cases a receiver must judge as written.
+const INVOICE_AT = '2026-12-14T10:00:00Z'
+async function invoiceVectors(): Promise<unknown> {
+  const G = 'muster-gmbh.example'
+  const gmbh = JSON.parse(readFileSync(join(root, 'examples/src/muster-gmbh.json'), 'utf8')) as BixPayload
+  const card = sign({ bix: versionFor(gmbh), payload: gmbh }, { domain: G, privateKey: TEST_KEY.private, at: AT })
+  const held = heldOf(card)
+  const UBL = 'examples/invoices/RE-2026-0042.xml'
+  const CII = 'examples/invoices/RE-2026-0043.xml'
+  const bytes = (p: string): Uint8Array => new Uint8Array(readFileSync(join(root, p)))
+  const ubl = bytes(UBL)
+  const cii = bytes(CII)
+  const by = (k: { private: string }, domain = G) => ({ domain, privateKey: k.private, at: INVOICE_AT })
+  const st0 = invoiceStatement(ubl, { format: 'xrechnung-ubl', bix: payloadHash(gmbh) })
+  const sig0 = signInvoice(st0, by(TEST_KEY))
+  const st1 = invoiceStatement(cii, { format: 'zugferd-en16931', bix: payloadHash(gmbh) })
+  const sig1 = signInvoice(st1, by(TEST_KEY))
+  put(invoiceSigName(UBL), serializeInvoiceSig(sig0))
+
+  // A PDF that carries the CII invoice as factur-x.xml, the seller's card and the signature beside the XML.
+  // A plain PDF, not a conforming PDF/A-3: it shows where the parts go, nothing more.
+  {
+    const when = new Date(INVOICE_AT)
+    const doc = await pdfLib.PDFDocument.load(samplePdf(['Rechnung RE-2026-0043', 'Muster GmbH an Mustermann Bau GmbH', 'Betrag 595,00 EUR', INVENTED]), { updateMetadata: false })
+    await doc.attach(cii, 'factur-x.xml', { mimeType: 'text/xml', description: 'Factur-X/ZUGFeRD invoice', afRelationship: pdfLib.AFRelationship.Alternative, creationDate: when, modificationDate: when })
+    let pdf: Uint8Array = await doc.save({ useObjectStreams: false })
+    pdf = await attachBix(pdf, utf8(serialize(card)), fileName(gmbh), when)
+    pdf = await attachInvoiceSignature(pdf, utf8(serializeInvoiceSig(sig1)), invoiceSigName('factur-x.xml'), when)
+    put('examples/invoices/RE-2026-0043.pdf', pdf)
+  }
+
+  const keys = (more: Partial<PublishedKey> = {}) => ({ [G]: [{ kid: TEST_KEY.kid, alg: 'Ed25519' as const, key: TEST_KEY.public, from: '2026-12-01', ...more }] })
+  const cases: unknown[] = []
+  const add = (name: string, c: { xml: string; edit?: { from: string; to: string }; sig?: InvoiceSigFile; published: Record<string, PublishedKey[] | null>; held?: typeof held; knownDomain?: string }): void => {
+    let x = bytes(c.xml)
+    if (c.edit) {
+      const t = new TextDecoder().decode(x)
+      if (!t.includes(c.edit.from)) throw new Error(`${name}: edit not found`)
+      x = utf8(t.replace(c.edit.from, c.edit.to))
+    }
+    const v = verifyInvoice(c.sig, x, { published: c.published, today: '2026-12-15', held: c.held, knownDomain: c.knownDomain })
+    cases.push({ name, ...c, today: '2026-12-15', result: v.result, ...(v.reason ? { reason: v.reason } : {}), differs: v.differs, warnings: v.warnings.map((w) => w.code) })
+  }
+  const NEW = 'DE02120300000000202051'
+  const amountTag = '<cbc:PayableAmount currencyID="EUR">1190.00</cbc:PayableAmount>'
+  add('XRechnung UBL, signed by the domain, key published', { xml: UBL, sig: sig0, published: keys(), held })
+  add('CII as in a ZUGFeRD PDF, signed by the domain', { xml: CII, sig: sig1, published: keys(), held })
+  add('the XML changed after signing: the amount due', { xml: UBL, edit: { from: amountTag, to: amountTag.replace('1190.00', '1910.00') }, sig: sig0, published: keys(), held })
+  add('the statement names another account than the XML', { xml: UBL, sig: signInvoice({ ...st0, accounts: [NEW] }, by(TEST_KEY)), published: keys(), held })
+  {
+    const t = new TextDecoder().decode(ubl).replace('DE89370400440532013000', NEW)
+    const st = invoiceStatement(utf8(t), { format: 'xrechnung-ubl', bix: payloadHash(gmbh) })
+    add('a new account, signed with the domain key: still stop (a stolen key must not bring in an account)', { xml: UBL, edit: { from: 'DE89370400440532013000', to: NEW }, sig: signInvoice(st, by(TEST_KEY)), published: keys(), held })
+  }
+  {
+    const edited = structuredClone(sig0)
+    edited.invoice.due.amount = '1910.00'
+    add('the statement edited after signing', { xml: UBL, sig: edited, published: keys(), held })
+  }
+  add('the keys of the domain could not be looked up', { xml: UBL, sig: sig0, published: {}, held })
+  add('the domain has revoked the key', { xml: UBL, sig: sig0, published: keys({ revoked: true }), held })
+  add('a forger signs in the name of the domain with his own key', { xml: UBL, sig: signInvoice(st0, by(OTHER_KEY)), published: keys(), held })
+  add('no signature', { xml: UBL, published: keys(), held })
+  add('signed by a look-alike domain that publishes its key', { xml: UBL, sig: signInvoice(st0, by(OTHER_KEY, 'muster-gmbh-rechnung.example')), published: { 'muster-gmbh-rechnung.example': [{ kid: OTHER_KEY.kid, alg: 'Ed25519', key: OTHER_KEY.public }] }, held })
+  add('no file of the seller is held', { xml: UBL, sig: sig0, published: keys() })
+  add('a held file of an older revision: the signature names another card', { xml: UBL, sig: signInvoice({ ...st0, bix: '0'.repeat(64) }, by(TEST_KEY)), published: keys(), held })
+  add('a malformed signature file: a member 1.1 does not know', { xml: UBL, sig: { ...sig0, invoice: { ...sig0.invoice, iban: 'DE89370400440532013000' } as any }, published: keys(), held })
+
+  return {
+    about: 'Invoice signature vectors (spec section 15). The statement is signed over "BIX1-invoice\\n" + the canonical form of { alg, at, domain, invoice, key, kid }. xml in a case is the path of the sample invoice from the repository root; edit replaces the first occurrence of from by to in its bytes before the check. held is what the receiver keeps of the seller\'s file (section 8). Each case gives the result, the reason, the statement members that differ from the XML, and the warning codes.',
+    samples: [
+      { file: UBL, sha256: st0.xml, values: invoiceValues(ubl) },
+      { file: CII, sha256: st1.xml, values: invoiceValues(cii) },
+    ],
+    statements: [sig0, sig1].map((f) => ({ statement: f.invoice, signature: f.signatures[0], signedMessage: new TextDecoder().decode(invoiceSignedMessage(f.invoice, f.signatures[0])) })),
+    cases,
+  }
+}
+
+// The EUID vectors (spec section 3.2.1).
+function euidVectors(): unknown {
+  const valid = [
+    'DEK1101R.HRB116737',
+    'DEF1103R.HRB253966B',
+    'DEF1103R.HRB123456B',
+    'DEX1517R.VR1503KI',
+    'BEKBOBCE.1014.559.919',
+    'HUOCCSZ.01-09-123456',
+    'ROONRC.J40/1234/2020',
+    'ELGEMI.077700527000',
+    'MTROC.C22796',
+    'CYDRCOR.HE139104',
+    'DKCVR.11845118',
+  ]
+  const invalid = [
+    ['DE K1101R.HRB116737', 'a space'],
+    ['DEK1101R HRB116737', 'no full stop'],
+    ['DEK1101R.HRB 116737', 'a space in the number'],
+    ['GRGEMI.077700527000', 'Greece is EL in BRIS, not GR'],
+    ['USABC.123', 'not a country connected to BRIS'],
+    ['DE.HRB116737', 'no register identifier'],
+    ['DEK1101R.', 'no number'],
+    ['dek1101r.HRB116737', 'lower-case country and register'],
+    ['DEK1101R.-HRB116737', 'the number starts with a hyphen'],
+    ['DEK1101R.' + '1'.repeat(72), 'longer than 80 characters'],
+  ]
+  const p = (register: string | undefined, euid: string): BixPayload => ({ meta: { issued: '2026-12-14', revision: 1 }, entity: { name: 'Muster GmbH', address: { line1: 'Musterstraße 12', city: 'Berlin', country: 'DE' }, ...(register ? { register: { court: 'Amtsgericht Charlottenburg', number: register } } : {}), ids: [{ scheme: 'EUID', id: euid }] } })
+  const register = [
+    ['DEF1103R.HRB123456B', 'HRB 123456 B'],
+    ['DEF1103R.HRB123457B', 'HRB 123456 B'],
+    ['DEK1101R.GnR42', 'GnR 42'],
+    ['BEKBOBCE.1014.559.919', 'HRB 123456 B'],
+    ['DEF1103R HRB123456B', 'HRB 123456 B'],
+    ['DEF1103R.HRB123456B', undefined],
+  ].map(([euid, reg]) => ({ euid, register: reg, warnings: euidWarnings(p(reg, euid!)).map((w) => w.code) }))
+  return {
+    about: 'EUID vectors (spec section 3.2.1). valid gives the parts of each EUID and whether it has the German form; invalid must be refused. register gives the warnings for an EUID in entity.ids beside entity.register.number.',
+    valid: valid.map((e) => ({ euid: e, ...parseEuid(e)!, germanForm: EUID_PATTERN_DE.test(e) })),
+    invalid: invalid.map(([euid, why]) => ({ euid, why })),
+    register,
+  }
+}
+
 put(
   'test/vectors.json',
   json({
@@ -320,6 +450,8 @@ put(
     cases,
     digest: digestVectors(),
     log: logVectors(),
+    invoice: await invoiceVectors(),
+    euid: euidVectors(),
   }).replace(/\u2014/g, '\\u2014'),
 )
 

@@ -8,7 +8,9 @@ code of RFC 8032. It also checks well-formedness by the published JSON Schemas
 1.0 reader and as a 1.1 reader. It also implements the DNS digest record of section 13
 (normalisation, scrypt digest, record parser, check) and reproduces its vectors, and the
 transparency log of section 14 (salted commitment, entries, RFC 6962 and RFC 9162 Merkle tree and
-proofs, C2SP signed-note checkpoints, entry and history rules). If this file and the TypeScript
+proofs, C2SP signed-note checkpoints, entry and history rules), the EUID form of section 3.2.1, and
+the invoice signature of section 15 (reading the business terms from UBL and CII with the standard
+library's XML parser, the statement, its signature and the receiver's judgement). If this file and the TypeScript
 tool agree, the spec can be implemented twice.
 """
 import base64
@@ -882,6 +884,355 @@ def check_log_vectors(L, check):
     return n
 
 
+# --- EUID (section 3.2.1) -------------------------------------------------------------------
+EUID_COUNTRIES = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'EL', 'ES', 'FI', 'FR', 'HR', 'HU', 'IE', 'IS', 'IT',
+                  'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK']
+EUID_RE = re.compile(r'(' + '|'.join(EUID_COUNTRIES) + r')([A-Z0-9_]{1,20})\.([A-Za-z0-9][A-Za-z0-9./-]{0,56})')
+EUID_DE_RE = re.compile(r'DE([A-Z][0-9]{4}[A-Z]?)\.((?:HRA|HRB|GnR|GsR|PR|VR)[0-9]+[A-Z]{0,4})')
+
+
+def parse_euid(e):
+    m = EUID_RE.fullmatch(e)
+    if not m or len(e) > 80:
+        return None
+    return {'country': m.group(1), 'register': m.group(2), 'number': m.group(3)}
+
+
+def euid_warnings(p):
+    out = []
+    reg_key = lambda s: re.sub(r'[^A-Z0-9]', '', s.upper())
+    for x in p['entity'].get('ids', []):
+        if x['scheme'] != 'EUID':
+            continue
+        e = parse_euid(x['id'])
+        if e is None:
+            out.append('euid-malformed')
+            continue
+        reg = p['entity'].get('register', {}).get('number')
+        if e['country'] == 'DE' and reg and reg_key(e['number']) != reg_key(reg):
+            out.append('euid-register-differs')
+    return out
+
+
+def check_euid_vectors(E, check):
+    n = 0
+    for v in E['valid']:
+        parts = parse_euid(v['euid'])
+        check(parts == {'country': v['country'], 'register': v['register'], 'number': v['number']}, 'euid %s: parts %r' % (v['euid'], parts))
+        check(bool(EUID_DE_RE.fullmatch(v['euid'])) == v['germanForm'], 'euid %s: German form' % v['euid'])
+        n += 1
+    for v in E['invalid']:
+        check(parse_euid(v['euid']) is None, 'euid %s must be refused (%s)' % (v['euid'], v['why']))
+        n += 1
+    for v in E['register']:
+        ent = {'name': 'x', 'ids': [{'scheme': 'EUID', 'id': v['euid']}]}
+        if v.get('register'):
+            ent['register'] = {'number': v['register']}
+        got = euid_warnings({'entity': ent})
+        check(got == v['warnings'], 'euid %s beside %s: %r' % (v['euid'], v.get('register'), got))
+        n += 1
+    return n
+
+
+# --- Invoice signature (section 15) ---------------------------------------------------------
+import xml.etree.ElementTree as ET
+
+UBL_INV = '{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice'
+UBL_CN = '{urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2}CreditNote'
+CAC = '{urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2}'
+CBC = '{urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2}'
+RSM = '{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}'
+RAM = '{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}'
+UDT = '{urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100}'
+
+
+def text_of(e):
+    if e is None:
+        return None
+    t = re.sub(r'\s+', ' ', ''.join(e.itertext())).strip()
+    return t or None
+
+
+def first(el, path):
+    found = el.findall(path) if el is not None else []
+    return found[0] if found else None
+
+
+def invoice_values(xml):
+    s = xml.decode('utf-8')
+    if re.search(r'<!DOCTYPE', s, re.I):
+        raise ValueError('DOCTYPE')
+    r = ET.fromstring(xml)
+    if r.tag in (UBL_INV, UBL_CN):
+        party = first(r, CAC + 'AccountingSupplierParty/' + CAC + 'Party')
+        schemes = party.findall(CAC + 'PartyTaxScheme') if party is not None else []
+
+        def scheme(vat):
+            for x in schemes:
+                if (text_of(first(x, CAC + 'TaxScheme/' + CBC + 'ID')) == 'VAT') == vat:
+                    return text_of(first(x, CBC + 'CompanyID'))
+            return None
+        v = {'syntax': 'ubl', 'number': text_of(first(r, CBC + 'ID')), 'issued': text_of(first(r, CBC + 'IssueDate')),
+             'currency': text_of(first(r, CBC + 'DocumentCurrencyCode')),
+             'amount': text_of(first(r, CAC + 'LegalMonetaryTotal/' + CBC + 'PayableAmount')),
+             'accounts': [t for t in (text_of(x) for x in r.findall(CAC + 'PaymentMeans/' + CAC + 'PayeeFinancialAccount/' + CBC + 'ID')) if t],
+             'seller': {'name': text_of(first(party, CAC + 'PartyLegalEntity/' + CBC + 'RegistrationName')), 'vatId': scheme(True),
+                        'taxNumber': scheme(False), 'legalId': text_of(first(party, CAC + 'PartyLegalEntity/' + CBC + 'CompanyID'))}}
+    elif r.tag == RSM + 'CrossIndustryInvoice':
+        doc = first(r, RSM + 'ExchangedDocument')
+        tx = first(r, RSM + 'SupplyChainTradeTransaction')
+        st = first(tx, RAM + 'ApplicableHeaderTradeSettlement')
+        seller = first(tx, RAM + 'ApplicableHeaderTradeAgreement/' + RAM + 'SellerTradeParty')
+
+        def reg(sch):
+            for x in (seller.findall(RAM + 'SpecifiedTaxRegistration/' + RAM + 'ID') if seller is not None else []):
+                if x.get('schemeID') == sch:
+                    return text_of(x)
+            return None
+        date = first(doc, RAM + 'IssueDateTime/' + UDT + 'DateTimeString')
+        d = text_of(date)
+        if d and date.get('format') == '102' and re.fullmatch(r'\d{8}', d):
+            d = d[:4] + '-' + d[4:6] + '-' + d[6:]
+        accounts = []
+        for m in (st.findall(RAM + 'SpecifiedTradeSettlementPaymentMeans/' + RAM + 'PayeePartyCreditorFinancialAccount') if st is not None else []):
+            a = text_of(first(m, RAM + 'IBANID')) or text_of(first(m, RAM + 'ProprietaryID'))
+            if a:
+                accounts.append(a)
+        v = {'syntax': 'cii', 'number': text_of(first(doc, RAM + 'ID')), 'issued': d,
+             'currency': text_of(first(st, RAM + 'InvoiceCurrencyCode')),
+             'amount': text_of(first(st, RAM + 'SpecifiedTradeSettlementHeaderMonetarySummation/' + RAM + 'DuePayableAmount')),
+             'accounts': accounts,
+             'seller': {'name': text_of(first(seller, RAM + 'Name')), 'vatId': reg('VA'), 'taxNumber': reg('FC'),
+                        'legalId': text_of(first(seller, RAM + 'SpecifiedLegalOrganization/' + RAM + 'ID'))}}
+    else:
+        raise ValueError('not an EN 16931 invoice')
+    v['seller'] = {k: x for k, x in v['seller'].items() if x is not None}
+    return {k: x for k, x in v.items() if x is not None}
+
+
+def norm_account(a):
+    return re.sub(r'[^A-Z0-9]', '', a.upper())
+
+
+def norm_amount(a):
+    m = re.fullmatch(r'\s*([+-]?)([0-9]+)(?:\.([0-9]{0,2}))?\s*', a or '')
+    if not m:
+        return None
+    whole = m.group(2).lstrip('0') or '0'
+    frac = (m.group(3) or '').ljust(2, '0')
+    neg = m.group(1) == '-' and set(whole + frac) != {'0'}
+    return ('-' if neg else '') + whole + '.' + frac
+
+
+def invoice_statement(xml, fmt=None, bix=None):
+    v = invoice_values(xml)
+    s = v['seller']
+    seller = {'name': s['name']}
+    if 'vatId' in s:
+        seller['vatId'] = re.sub(r'\s', '', s['vatId']).upper()
+    for k in ('taxNumber', 'legalId'):
+        if k in s:
+            seller[k] = s[k]
+    st = {'xml': hashlib.sha256(xml).hexdigest(), 'number': v['number'], 'issued': v['issued'], 'seller': seller,
+          'due': {'amount': norm_amount(v['amount']), 'currency': v['currency']}}
+    acc = sorted(set(norm_account(a) for a in v['accounts']))
+    if acc:
+        st['accounts'] = acc
+    if fmt:
+        st['format'] = fmt
+    if bix:
+        st['bix'] = bix
+    return st
+
+
+def invoice_message(st, s):
+    head = {'alg': s['alg'], 'at': s['at'], 'domain': s['domain'], 'invoice': st, 'key': s['key'], 'kid': s['kid']}
+    return ('BIX1-invoice\n' + canonical(head)).encode('utf-8')
+
+
+HEX64 = re.compile(r'[0-9a-f]{64}')
+
+
+def validate_invoice_sig(f):
+    """True if the signature file is well formed (section 15.3)."""
+    def text(v, n):
+        return isinstance(v, str) and 1 <= len(v) <= n and unicodedata.normalize('NFC', v) == v and not re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', v)
+    if not isinstance(f, dict) or f.get('bixsig') != '1.1' or set(f) - {'bixsig', 'invoice', 'signatures'}:
+        return False
+    st = f.get('invoice')
+    if not isinstance(st, dict) or set(st) - {'xml', 'pdf', 'format', 'number', 'issued', 'seller', 'accounts', 'due', 'bix'}:
+        return False
+    if not (isinstance(st.get('xml'), str) and HEX64.fullmatch(st['xml'])):
+        return False
+    for k in ('pdf', 'bix'):
+        if k in st and not (isinstance(st[k], str) and HEX64.fullmatch(st[k])):
+            return False
+    if 'format' in st and not (isinstance(st['format'], str) and len(st['format']) <= 40 and re.fullmatch(r'[a-z0-9]+([.-][a-z0-9]+)*', st['format'])):
+        return False
+    if not text(st.get('number'), 200) or not (isinstance(st.get('issued'), str) and real_date(st['issued'])):
+        return False
+    se = st.get('seller')
+    if not isinstance(se, dict) or set(se) - {'name', 'vatId', 'taxNumber', 'legalId'} or not text(se.get('name'), 200):
+        return False
+    if 'vatId' in se and not (isinstance(se['vatId'], str) and re.fullmatch(r'[A-Z]{2}[A-Z0-9+*]{2,12}', se['vatId'])):
+        return False
+    if ('taxNumber' in se and not text(se['taxNumber'], 40)) or ('legalId' in se and not text(se['legalId'], 100)):
+        return False
+    if 'accounts' in st:
+        a = st['accounts']
+        if not isinstance(a, list) or not 1 <= len(a) <= 10 or not all(isinstance(x, str) and re.fullmatch(r'[A-Z0-9]{1,34}', x) for x in a) or a != sorted(set(a)):
+            return False
+    d = st.get('due')
+    if not isinstance(d, dict) or set(d) != {'amount', 'currency'}:
+        return False
+    if not (isinstance(d['amount'], str) and re.fullmatch(r'-?(0|[1-9][0-9]*)\.[0-9]{2}', d['amount']) and d['amount'] != '-0.00'):
+        return False
+    if not (isinstance(d['currency'], str) and re.fullmatch(r'[A-Z]{3}', d['currency'])):
+        return False
+    sigs = f.get('signatures')
+    if not isinstance(sigs, list) or not 1 <= len(sigs) <= 4:
+        return False
+    for s in sigs:
+        if not isinstance(s, dict) or set(s) != {'alg', 'domain', 'kid', 'key', 'at', 'sig'} or s['alg'] != 'Ed25519':
+            return False
+        if not (re.fullmatch(r'[0-9a-f]{16}', s['kid']) and re.fullmatch(r'[A-Za-z0-9_-]{43}', s['key']) and re.fullmatch(r'[A-Za-z0-9_-]{86}', s['sig'])
+                and re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', s['at'])):
+            return False
+    return True
+
+
+def judge_signature(holds, s, published, today):
+    """(result, reason): the table of section 7."""
+    if not holds:
+        return 'invalid', 'signature-broken'
+    keys = published.get(s['domain'])
+    if not keys:
+        return 'unknown', 'keys-not-available'
+    k = next((x for x in keys if x['kid'] == s['kid'] and x['key'] == s['key']), None)
+    if k is None:
+        return 'invalid', 'key-not-published'
+    if k.get('revoked'):
+        return 'invalid', 'key-revoked'
+    if k.get('until') and today > k['until']:
+        return 'invalid', 'key-expired'
+    if k.get('from') and s['at'][:10] < k['from']:
+        return 'invalid', 'key-not-yet-valid'
+    return 'confirmed', 'key-published'
+
+
+def statement_differs(st, v):
+    out = []
+    if st['number'] != v.get('number'):
+        out.append('number')
+    if st['issued'] != v.get('issued'):
+        out.append('issued')
+    se, vs = st['seller'], v['seller']
+    if se['name'] != vs.get('name'):
+        out.append('seller.name')
+    xv = re.sub(r'\s', '', vs['vatId']).upper() if 'vatId' in vs else None
+    if se.get('vatId') != xv:
+        out.append('seller.vatId')
+    for k in ('taxNumber', 'legalId'):
+        if k in se and se[k] != vs.get(k):
+            out.append('seller.' + k)
+    if st.get('accounts', []) != sorted(set(norm_account(a) for a in v['accounts'])):
+        out.append('accounts')
+    a = norm_amount(st['due']['amount'])
+    if a is None or a != norm_amount(v.get('amount')):
+        out.append('due.amount')
+    if st['due']['currency'] != v.get('currency'):
+        out.append('due.currency')
+    return out
+
+
+def invoice_warnings(v, sig, held, known):
+    out = []
+    accounts = list(dict.fromkeys(norm_account(a) for a in v['accounts']))
+    if held is None:
+        if accounts:
+            out.append('invoice-no-file-held')
+    else:
+        have = {norm_account(i) for i in held['ibans']}
+        out += ['invoice-iban-not-in-file' for a in accounts if a not in have]
+        vat = re.sub(r'\s', '', v['seller']['vatId']).upper() if 'vatId' in v['seller'] else None
+        name = v['seller'].get('name')
+        if (held.get('vatId') and vat and held['vatId'] != vat) or (not (held.get('vatId') and vat) and name and held['name'] != name):
+            out.append('invoice-seller-differs')
+        b = (sig or {}).get('invoice', {}).get('bix') if isinstance((sig or {}).get('invoice'), dict) else None
+        if isinstance(b, str) and HEX64.fullmatch(b) and b != held['hash']:
+            out.append('invoice-card-differs')
+    domains = {x.split('|')[0] for x in (held or {}).get('signers', [])} | ({known.lower()} if known else set())
+    signers = [s.get('domain') for s in (sig or {}).get('signatures', []) if isinstance(s, dict) and isinstance(s.get('domain'), str)]
+    if domains and signers and not any(d in domains for d in signers):
+        out.append('invoice-domain-differs')
+    return out
+
+
+def verify_invoice(sig, xml, published, today, held=None, known=None):
+    """(result, reason, differs, warning codes): section 15.5."""
+    try:
+        v = invoice_values(xml)
+    except Exception:
+        v = None
+    w = invoice_warnings(v, sig, held, known) if v else []
+    if sig is None:
+        return 'unsigned', None, [], w
+    if not validate_invoice_sig(sig):
+        return 'invalid', 'malformed', [], w
+    judged = []
+    for s in sig['signatures']:
+        try:
+            pub = unb64u(s['key'])
+            holds = hashlib.sha256(pub).hexdigest()[:16] == s['kid'] and ed25519_verify(pub, invoice_message(sig['invoice'], s), unb64u(s['sig']))
+        except Exception:
+            holds = False
+        judged.append(judge_signature(holds, s, published, today))
+    differs = statement_differs(sig['invoice'], v) if v else []
+    if any(r == 'signature-broken' for _, r in judged):
+        return 'invalid', 'signature-broken', differs, w
+    if any(r == 'key-revoked' for _, r in judged):
+        return 'revoked', 'key-revoked', differs, w
+    bad = [r for res, r in judged if res == 'invalid']
+    if bad:
+        return 'invalid', bad[0], differs, w
+    if hashlib.sha256(xml).hexdigest() != sig['invoice']['xml']:
+        return 'mismatch', 'xml-hash-differs', differs, w
+    if v is None:
+        return 'mismatch', 'xml-unreadable', differs, w
+    if differs:
+        return 'mismatch', 'values-differ', differs, w
+    return ('confirmed' if any(res == 'confirmed' for res, _ in judged) else 'unknown-key'), None, differs, w
+
+
+def check_invoice_vectors(I, check):
+    n = 0
+    read = lambda p: open(os.path.join(ROOT, p), 'rb').read()
+    for smp in I['samples']:
+        x = read(smp['file'])
+        check(hashlib.sha256(x).hexdigest() == smp['sha256'], 'invoice %s: sha256' % smp['file'])
+        check(invoice_values(x) == smp['values'], 'invoice %s: values %r' % (smp['file'], invoice_values(x)))
+        n += 1
+    for t in I['statements']:
+        st, s = t['statement'], t['signature']
+        msg = invoice_message(st, s)
+        check(msg.decode('utf-8') == t['signedMessage'], 'invoice statement %s: signed message' % st['number'])
+        check(ed25519_verify(unb64u(s['key']), msg, unb64u(s['sig'])), 'invoice statement %s: signature' % st['number'])
+        check(not ed25519_verify(unb64u(s['key']), ('BIX1\n' + msg.decode('utf-8')[13:]).encode('utf-8'), unb64u(s['sig'])), 'invoice statement %s: the prefix separates it' % st['number'])
+        smp = next(x for x in I['samples'] if x['sha256'] == st['xml'])
+        mine = invoice_statement(read(smp['file']), st.get('format'), st.get('bix'))
+        check(mine == st, 'invoice statement %s: made again from the XML: %r' % (st['number'], mine))
+        n += 1
+    for c in I['cases']:
+        x = read(c['xml'])
+        if 'edit' in c:
+            x = x.replace(c['edit']['from'].encode('utf-8'), c['edit']['to'].encode('utf-8'), 1)
+        got = verify_invoice(c.get('sig'), x, c['published'], c['today'], c.get('held'), c.get('knownDomain'))
+        want = (c['result'], c.get('reason'), c['differs'], c['warnings'])
+        check(got == want, 'invoice case %s: got %r, want %r' % (c['name'], got, want))
+        n += 1
+    return n
+
+
 def main():
     with open(os.path.join(HERE, 'vectors.json'), encoding='utf-8') as f:
         vectors = json.load(f)
@@ -934,8 +1285,10 @@ def main():
 
     digests = check_digest_vectors(vectors['digest'], check)
     logs = check_log_vectors(vectors['log'], check)
+    invoices = check_invoice_vectors(vectors['invoice'], check)
+    euids = check_euid_vectors(vectors['euid'], check)
 
-    print('python: %d vectors, %d well-formedness cases, %d example files, %d digest cases, %d log cases, %s' % (len(vectors['cases']), len(well_formed), examples, digests, logs, 'all reproduced' if not bad else '%d failures' % bad))
+    print('python: %d vectors, %d well-formedness cases, %d example files, %d digest cases, %d log cases, %d invoice cases, %d EUID cases, %s' % (len(vectors['cases']), len(well_formed), examples, digests, logs, invoices, euids, 'all reproduced' if not bad else '%d failures' % bad))
     return 1 if bad else 0
 
 

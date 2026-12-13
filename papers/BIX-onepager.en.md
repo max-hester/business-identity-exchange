@@ -1,6 +1,6 @@
 # BIX: your company's details in one file
 
-Max Hester. One-pager. BIX 1.1, Draft 3, 14.12.2026. Licence: CC BY 4.0.
+Max Hester. One-pager. BIX 1.1, Draft 4, 14.12.2026. Licence: CC BY 4.0.
 
 ## What it is
 
@@ -24,16 +24,17 @@ BIX (Business Identity Exchange) is a small file with everything another company
 | Powers | Who signs alone or jointly, Prokura, keys for signed documents. |
 | DNS check | One DNS record lets anyone check an IBAN from an invoice against your domain, without a key. |
 | Transparency log | A public log shows when your accounts last changed, without naming the IBAN. You see every entry made under your domain. |
+| Invoices | A signature for one e-invoice, beside its XML. Plus the EU register number EUID. |
 
 ## How it works
 
-You sign the file with your own key; its public half sits on your website. No certificate authority, no fee. Your partner keeps the file. A changed bank account from another signer is stopped by their program.
+You sign the file with your own key; its public half sits on your website. No certificate authority, no fee. Your partner keeps the file.
 
 ## What it does not do
 
 - It does not prove that a domain belongs to the company named, nor that an account belongs to it. That is the job of the banks' Verification of Payee. Use both.
-- A listed document is your own statement, not a confirmation by the authority. The exemption certificate can be checked with the Federal Central Tax Office.
+- A listed document is your own statement, not a confirmation by the authority.
 
 ## Where to start
 
-The format is open; anyone may implement it. Every program for BIX 1.0 also reads 1.1. Specification, tool and guides: https://github.com/max-hester/business-identity-exchange
+The format is open; anyone may implement it. Specification, tool and guides: https://github.com/max-hester/business-identity-exchange

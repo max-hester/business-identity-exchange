@@ -6,6 +6,7 @@
 import pdfLib from 'pdf-lib'
 import type { PDFArray as Arr, PDFDict as Dict } from 'pdf-lib'
 import { BIX_EXTENSION, BIX_MEDIA_TYPE } from './bix.ts'
+import { INVOICE_SIG_EXTENSION, INVOICE_SIG_MEDIA_TYPE, INVOICE_XML_NAMES } from './invoice-sig.ts'
 
 const { PDFDocument, AFRelationship, PDFName, PDFDict, PDFArray, PDFString, PDFHexString, PDFRawStream, decodePDFRawStream } = pdfLib
 
@@ -57,4 +58,34 @@ export async function embeddedFiles(pdf: Uint8Array): Promise<Embedded[]> {
 /** The .bix files a PDF carries. */
 export async function extractBix(pdf: Uint8Array): Promise<Embedded[]> {
   return (await embeddedFiles(pdf)).filter((f) => f.name.toLowerCase().endsWith(BIX_EXTENSION))
+}
+
+/**
+ * The PDF with an invoice signature (spec section 15.4) attached beside the XML it signs, as an
+ * associated file with relation Supplement. The XML and every other attachment stay as they are.
+ * The signature must not carry a pdf hash: attaching it changes the PDF.
+ */
+export async function attachInvoiceSignature(pdf: Uint8Array, sig: Uint8Array, name: string, when: Date): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(pdf, { updateMetadata: false })
+  await doc.attach(sig, name, {
+    mimeType: INVOICE_SIG_MEDIA_TYPE,
+    description: 'Invoice signature (Business Identity Exchange)',
+    afRelationship: AFRelationship.Supplement,
+    creationDate: when,
+    modificationDate: when,
+  })
+  return doc.save({ useObjectStreams: false })
+}
+
+/**
+ * The e-invoice XML a PDF carries, and the invoice signature beside it: the XML under one of the names
+ * of ZUGFeRD, Factur-X or XRechnung (else the only .xml), the signature named after it with .bixsig.
+ */
+export async function invoiceParts(pdf: Uint8Array): Promise<{ xml?: Embedded; sig?: Embedded; all: Embedded[] }> {
+  const all = await embeddedFiles(pdf)
+  const lower = (f: Embedded): string => f.name.toLowerCase()
+  const xmls = all.filter((f) => lower(f).endsWith('.xml'))
+  const xml = xmls.find((f) => (INVOICE_XML_NAMES as readonly string[]).includes(lower(f))) ?? (xmls.length === 1 ? xmls[0] : undefined)
+  const sig = xml ? all.find((f) => lower(f) === lower(xml) + INVOICE_SIG_EXTENSION) : undefined
+  return { ...(xml ? { xml } : {}), ...(sig ? { sig } : {}), all }
 }

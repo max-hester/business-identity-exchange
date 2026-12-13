@@ -1,6 +1,6 @@
 # BIX: die Stammdaten Ihres Unternehmens in einer Datei
 
-Max Hester. Kurzübersicht. BIX 1.1, Draft 3, 14.12.2026. Lizenz: CC BY 4.0.
+Max Hester. Kurzübersicht. BIX 1.1, Draft 4, 14.12.2026. Lizenz: CC BY 4.0.
 
 ## Was es ist
 
@@ -23,16 +23,17 @@ BIX (Business Identity Exchange) ist eine kleine Datei mit allem, was ein andere
 | Orte | Lieferadressen und Baustellen mit Warenannahmezeiten. |
 | Vertretung | Wer allein oder gemeinsam zeichnet, Prokura, Schlüssel für signierte Dokumente. |
 | DNS und Log | Ein DNS-Eintrag: Jeder gleicht die IBAN einer Rechnung mit Ihrer Domain ab. Ein Transparenzlog zeigt, seit wann Ihre Konten gelten. |
+| Rechnungen | Signatur einer E-Rechnung neben ihrem XML. Dazu die EU-Registerkennung EUID. |
 
 ## So funktioniert es
 
-Sie signieren die Datei mit einem eigenen Schlüssel; seine öffentliche Hälfte liegt auf Ihrer Website. Keine Zertifizierungsstelle, keine Gebühr. Ihr Partner bewahrt die Datei auf. Eine geänderte Bankverbindung von einem anderen Unterzeichner hält sein Programm an.
+Sie signieren die Datei mit einem eigenen Schlüssel; seine öffentliche Hälfte liegt auf Ihrer Website. Keine Zertifizierungsstelle, keine Gebühr. Ihr Partner bewahrt die Datei auf.
 
 ## Was es nicht leistet
 
 - Es beweist nicht, dass eine Domain dem genannten Unternehmen gehört, und nicht, dass ein Konto ihm gehört. Dafür gibt es die Empfängerüberprüfung der Banken. Nutzen Sie beides.
-- Ein aufgeführter Nachweis ist Ihre eigene Angabe, keine Bestätigung der Behörde. Die Freistellungsbescheinigung lässt sich beim Bundeszentralamt für Steuern abfragen.
+- Ein aufgeführter Nachweis ist Ihre eigene Angabe, keine Bestätigung der Behörde.
 
 ## Wo Sie anfangen
 
-Das Format ist offen; jeder darf es umsetzen. Jedes Programm für BIX 1.0 liest auch 1.1. Spezifikation, Werkzeug und Leitfäden: https://github.com/max-hester/business-identity-exchange
+Das Format ist offen; jeder darf es umsetzen. Spezifikation, Werkzeug und Leitfäden: https://github.com/max-hester/business-identity-exchange
