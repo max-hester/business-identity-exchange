@@ -78,6 +78,7 @@ that rule.
 - The default file name is the company name plus the first eight digits of that hash: `Muster-GmbH-211df962.bix`. Signing does not change it.
 - Signatures are Ed25519. The company publishes its public key at `https://<domain>/.well-known/bix-keys.json`, or in a DNS TXT record.
 - A check ends in one of four results: valid and confirmed by the domain, valid with an unknown key, unsigned, invalid.
+- Optional, since 1.1 draft 3: a public transparency log of a domain's key and payment-data changes (RFC 9162 Merkle tree, C2SP checkpoints and tiles). Entries are signed by the domain's own key and hold a commitment to the accounts under a secret salt that only the file carries, never an IBAN. A receiver sees when the accounts last changed and is warned about a recent change; a company sees every entry made under its domain. No log is operated yet.
 - Optional, since 1.1 draft 2: a DNS digest record at `_bix-digest.<domain>` with short scrypt digests of single values. A receiver checks an IBAN, from an unsigned file or read off a plain PDF invoice, against the domain without any key. The file format does not change.
 
 ## The tool
@@ -121,5 +122,5 @@ The tool and the tests: MIT. See `LICENSE`. Anyone may implement the format.
 
 ## Status
 
-BIX 1.0 draft 1, 05.12.2026. BIX 1.1 draft 2, 12.12.2026 (draft 2 adds the DNS digest record). No media type and no well-known path is registered yet. Comments
+BIX 1.0 draft 1, 05.12.2026. BIX 1.1 draft 3, 14.12.2026 (draft 2 adds the DNS digest record, draft 3 the transparency log). No media type and no well-known path is registered yet. Comments
 are welcome as issues at https://github.com/max-hester/business-identity-exchange.

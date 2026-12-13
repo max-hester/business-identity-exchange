@@ -54,6 +54,8 @@ import {
   type PublishedKey,
 } from '../tool/src/bix.ts'
 import { attachBix, embeddedFiles, extractBix } from '../tool/src/pdf.ts'
+import { sha256 } from '@noble/hashes/sha2.js'
+import { checkEntry, checkHistory, commitmentOf, consistencyProof, entryBytes, entrySignedMessage, inclusionProof, leafHash, merkleRoot, newLogSalt, noteVerifierKey, openCheckpoint, paymentCommitment, signCheckpoint, signEntry, verifyConsistency, verifyInclusion, type LogEntry } from '../tool/src/tlog.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p: string): string => readFileSync(join(root, p), 'utf8')
@@ -613,4 +615,103 @@ test('digest: the command line, with DNS answers injected', async () => {
   const forged = await bix(dns, 'verify', join(root, 'examples/revisions/forged/Muster-GmbH-de7acf8e.bix'), '--held', join(root, 'examples/signed', GMBH))
   assert.match(forged.out, /^VALID, KEY UNKNOWN\n/)
   for (const code of ['not among the accounts muster-gmbh.example publishes', 'names another file as current', 'not signed by the same sender']) assert.ok(forged.out.includes(code), code)
+})
+
+
+// ---------------------------------------------------------------------------------------------
+// Transparency log (spec section 14)
+
+const L = (JSON.parse(read('test/vectors.json')) as { log: any }).log
+const fromHex = (s: string): Uint8Array => unhex(s)
+
+test('log: commitments, entries and leaf hashes are reproduced', () => {
+  for (const c of L.commitments) {
+    assert.equal(paymentCommitment(c.domain, c.ibans, c.salt), c.commitment, c.name)
+    assert.equal(hex(sha256(new TextEncoder().encode(c.message))), c.commitment, c.name)
+  }
+  assert.throws(() => paymentCommitment('muster-gmbh.example', ['DE89370400440532013000'], 'AAECAwQFBgcICQoLDA0ODw'), /logSalt/)
+  const seeds = new Map(vectors.keys.map((k) => [k.public, b64u(unhex(k.seedHex))]))
+  for (const x of L.entries) {
+    const e: LogEntry = x.entry
+    assert.equal(new TextDecoder().decode(entryBytes(e)), x.canonical)
+    assert.equal(new TextDecoder().decode(entrySignedMessage(e)), x.signedMessage)
+    assert.equal(hex(leafHash(entryBytes(e))), x.leafHash)
+    const { sigs, ...body } = e
+    assert.deepEqual(signEntry(body, sigs.map((s) => seeds.get(s.key)!)), e, `entry ${x.index} signs the same`)
+  }
+})
+
+test('log: roots, inclusion and consistency proofs are reproduced, and changed proofs fail', () => {
+  const leaves: Uint8Array[] = L.entries.map((x: any) => fromHex(x.leafHash))
+  const roots = new Map<number, Uint8Array>(L.roots.map((r: any) => [r.size, fromHex(r.root)]))
+  for (const [n, root] of roots) assert.equal(hex(merkleRoot(leaves.slice(0, n))), hex(root))
+  for (const p of L.inclusion) {
+    const proof = p.proof.map(fromHex)
+    assert.deepEqual(inclusionProof(leaves.slice(0, p.size), p.index).map(hex), p.proof)
+    assert.ok(verifyInclusion(leaves[p.index], p.index, p.size, proof, roots.get(p.size)!))
+    if (proof.length) assert.ok(!verifyInclusion(leaves[p.index], p.index, p.size, [...proof.slice(0, -1), new Uint8Array(32)], roots.get(p.size)!))
+    if (p.size > 1) assert.ok(!verifyInclusion(leaves[p.index], (p.index + 1) % p.size, p.size, proof, roots.get(p.size)!), "another index")
+  }
+  for (const p of L.consistency) {
+    const proof = p.proof.map(fromHex)
+    assert.deepEqual(consistencyProof(leaves.slice(0, p.to), p.from).map(hex), p.proof)
+    assert.ok(verifyConsistency(p.from, p.to, proof, roots.get(p.from)!, roots.get(p.to)!))
+    assert.ok(!verifyConsistency(p.from, p.to, proof, roots.get(p.from)!, new Uint8Array(32)), 'a split view: another tree of the same size')
+  }
+})
+
+test('log: checkpoints open with the log key only, and sign the same', () => {
+  const k = L.logKey
+  assert.equal(noteVerifierKey(k.origin, k.public), k.verifierKey)
+  for (const c of L.checkpoints) {
+    const cp = openCheckpoint(c.note, k.origin, k.public)
+    assert.equal(cp.size, c.size)
+    assert.equal(hex(cp.root), L.roots[c.size - 1].root)
+    if (!c.cosigned) assert.equal(signCheckpoint(c.text, k.origin, b64u(unhex(k.seedHex))), c.note)
+    assert.throws(() => openCheckpoint(c.note, k.origin, L.witnessKey.public), /no valid signature/)
+    assert.throws(() => openCheckpoint(c.note.replace(`\n${c.size}\n`, `\n${c.size + 1}\n`), k.origin, k.public), /no valid signature/)
+  }
+  // The witness line alone does not open a checkpoint for the log.
+  const w = L.checkpoints[2].note.split('\n')
+  assert.throws(() => openCheckpoint([...w.slice(0, 4), w[5], ''].join('\n'), k.origin, k.public), /no valid signature/)
+})
+
+test('log: histories are judged as written', () => {
+  const entries: LogEntry[] = L.entries.map((x: any) => x.entry)
+  for (const h of L.histories) {
+    const es = h.entryList ?? h.entries.map((i: number) => entries[i])
+    const r = checkHistory(h.domain, es, { payload: h.payload, signerKeys: h.signerKeys }, h.now)
+    assert.equal(r.status, h.status, h.name)
+    assert.deepEqual(r.warnings.map((w) => w.code), h.warnings, h.name)
+    assert.equal(r.since, h.since, h.name)
+  }
+})
+
+test('log: entry rules refuse what the log must refuse', () => {
+  const entries: LogEntry[] = L.entries.map((x: any) => x.entry)
+  const [g0, , g2, g3] = entries
+  const problems = (body: Omit<LogEntry, 'sigs'>, by: string[], prev?: LogEntry): string[] => checkEntry(signEntry(body, by), prev).problems
+  const { sigs: _s, ...b3 } = g3
+  assert.deepEqual(problems(b3, [OTHER.private], g2), [])
+  assert.ok(problems({ ...b3, keys: [KEY.public, OTHER.public] }, [OTHER.private], g2).includes('payment-change changes the keys'))
+  assert.ok(problems({ ...b3, kind: 'key-rotate' }, [OTHER.private], g2).includes('key-rotate changes the payment'))
+  assert.ok(problems(b3, [KEY.private], g2).includes('signed by a key not in force'), 'the rotated-out key no longer signs')
+  assert.ok(problems({ ...b3, prev: undefined }, [OTHER.private]).includes('the first entry of a domain is key-publish'))
+  assert.ok(problems({ ...b3, prev: '0'.repeat(64) }, [OTHER.private], g2).includes('prev is not the previous entry of the domain'))
+  assert.ok(problems({ ...b3, issued: '2026-01-01T00:00:00Z' }, [OTHER.private], g2).includes('issued before the previous entry'))
+  const { sigs: _t, ...b0 } = g0
+  assert.ok(problems({ ...b0, kind: 'key-revoke', revoked: [OTHER.public] }, [KEY.private]).length > 0)
+  // A key-revoke must not be signed by the key it revokes.
+  const bauRevoke = entries[5]
+  const { sigs: _u, ...b5 } = bauRevoke
+  assert.ok(problems(b5, [KEY.private], entries[4]).includes('signed by a key not in force'))
+})
+
+test('log: a file carrying logSalt is 1.1, and its commitment needs the salt', () => {
+  const p = structuredClone(load(`examples/unsigned/${GMBH}`).payload)
+  assert.equal(commitmentOf(p, 'muster-gmbh.example'), null)
+  p.trust = { ...p.trust, logSalt: L.commitments[0].salt }
+  assert.equal(versionFor(p), '1.1')
+  assert.equal(commitmentOf(p, 'muster-gmbh.example'), L.commitments[0].commitment)
+  assert.match(newLogSalt(), /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/)
 })

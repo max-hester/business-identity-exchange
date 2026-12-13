@@ -1243,5 +1243,2551 @@
         "status": "invalid"
       }
     ]
+  },
+  "log": {
+    "about": "Transparency log vectors (spec section 14). commitment = SHA-256 over UTF-8 of message. An entry is signed over \"BIX1L\\n\" + the canonical form of the entry without sigs; its leaf is the UTF-8 of the canonical form of the whole entry; leaf hash = SHA-256(0x00 || leaf), node hash = SHA-256(0x01 || left || right) (RFC 6962). Proofs are RFC 9162 audit paths, hashes in hex. Checkpoints are C2SP tlog-checkpoint signed notes; the signature line starts with U+2014. A history names the entries by their index in entries (or lists them in entryList) and gives the status and the warning codes of section 14.7.",
+    "logKey": {
+      "seedHex": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+      "public": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+      "origin": "log.example/test",
+      "verifierKey": "log.example/test+64f997c6+ARdFU7RW3d/GkI7KscEB/mqyHiuqBhd5W31DpjSCmT/V"
+    },
+    "witnessKey": {
+      "seedHex": "c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7",
+      "public": "MrU-iC49qsGA16X2Ik1htkAbQ_kB2wnw5NhM5OSicYs",
+      "name": "witness.example/w1",
+      "verifierKey": "witness.example/w1+d9b69e0d+ATK1PoguParBgNel9iJNYbZAG0P5AdsJ8OTYTOTkonGL"
+    },
+    "commitments": [
+      {
+        "name": "muster-gmbh revision 1, two accounts",
+        "domain": "muster-gmbh.example",
+        "ibans": [
+          "DE89370400440532013000",
+          "DE02500105170137075030"
+        ],
+        "salt": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8",
+        "saltHex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+        "message": "BIX1L-payment\n{\"domain\":\"muster-gmbh.example\",\"ibans\":[\"DE02500105170137075030\",\"DE89370400440532013000\"],\"salt\":\"gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8\"}",
+        "commitment": "c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c"
+      },
+      {
+        "name": "muster-gmbh revision 2, new account, new salt",
+        "domain": "muster-gmbh.example",
+        "ibans": [
+          "DE02120300000000202051"
+        ],
+        "salt": "oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8",
+        "saltHex": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "message": "BIX1L-payment\n{\"domain\":\"muster-gmbh.example\",\"ibans\":[\"DE02120300000000202051\"],\"salt\":\"oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8\"}",
+        "commitment": "ef013fd4e4ce93c8a32f9a7230907c17b6798d8ea7002fc10f6342e06ace2943"
+      },
+      {
+        "name": "the same accounts in another order and with spaces",
+        "domain": "muster-gmbh.example",
+        "ibans": [
+          "DE02 5001 0517 0137 0750 30",
+          "DE89 3704 0044 0532 0130 00"
+        ],
+        "salt": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8",
+        "saltHex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+        "message": "BIX1L-payment\n{\"domain\":\"muster-gmbh.example\",\"ibans\":[\"DE02500105170137075030\",\"DE89370400440532013000\"],\"salt\":\"gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8\"}",
+        "commitment": "c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c"
+      },
+      {
+        "name": "the same accounts under another domain",
+        "domain": "andere.example",
+        "ibans": [
+          "DE89370400440532013000",
+          "DE02500105170137075030"
+        ],
+        "salt": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8",
+        "saltHex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+        "message": "BIX1L-payment\n{\"domain\":\"andere.example\",\"ibans\":[\"DE02500105170137075030\",\"DE89370400440532013000\"],\"salt\":\"gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8\"}",
+        "commitment": "3039e7ca360624129b2217c453ee6d9ab95645576c70b99dc9c86e2f8313e81b"
+      }
+    ],
+    "entries": [
+      {
+        "index": 0,
+        "entry": {
+          "v": "BIX1L",
+          "kind": "key-publish",
+          "domain": "muster-gmbh.example",
+          "keys": [
+            "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ],
+          "payment": "c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c",
+          "issued": "2026-12-14T09:00:00Z",
+          "sigs": [
+            {
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "sig": "DPtst6-Gu2TNYhQrCdEDr-FuRJFWAK8pQxeWw7HLdCKkUbLnrZWQjm5yGcXbFCpCOx1yc1y0rYn4cNbvkDVlCQ"
+            }
+          ]
+        },
+        "signedMessage": "BIX1L\n{\"domain\":\"muster-gmbh.example\",\"issued\":\"2026-12-14T09:00:00Z\",\"keys\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\"],\"kind\":\"key-publish\",\"payment\":\"c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c\",\"v\":\"BIX1L\"}",
+        "canonical": "{\"domain\":\"muster-gmbh.example\",\"issued\":\"2026-12-14T09:00:00Z\",\"keys\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\"],\"kind\":\"key-publish\",\"payment\":\"c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c\",\"sigs\":[{\"key\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"sig\":\"DPtst6-Gu2TNYhQrCdEDr-FuRJFWAK8pQxeWw7HLdCKkUbLnrZWQjm5yGcXbFCpCOx1yc1y0rYn4cNbvkDVlCQ\"}],\"v\":\"BIX1L\"}",
+        "leafHash": "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53"
+      },
+      {
+        "index": 1,
+        "entry": {
+          "v": "BIX1L",
+          "kind": "key-publish",
+          "domain": "mustermann-bau.example",
+          "keys": [
+            "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ],
+          "payment": "ac4b9cf1329307c5c19d31fbd77ea70a39150fc4cb22560eade32ce21b34f77b",
+          "issued": "2026-12-14T09:05:00Z",
+          "sigs": [
+            {
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "sig": "z0GgcwuKeBu8ZqOm6hBc1PE2GjqVg2-nSvJJrWEzRfYNTR_ZaMrT_OSc17zzmRS8_yqhTS7n_frveINZ_ufFBA"
+            }
+          ]
+        },
+        "signedMessage": "BIX1L\n{\"domain\":\"mustermann-bau.example\",\"issued\":\"2026-12-14T09:05:00Z\",\"keys\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\"],\"kind\":\"key-publish\",\"payment\":\"ac4b9cf1329307c5c19d31fbd77ea70a39150fc4cb22560eade32ce21b34f77b\",\"v\":\"BIX1L\"}",
+        "canonical": "{\"domain\":\"mustermann-bau.example\",\"issued\":\"2026-12-14T09:05:00Z\",\"keys\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\"],\"kind\":\"key-publish\",\"payment\":\"ac4b9cf1329307c5c19d31fbd77ea70a39150fc4cb22560eade32ce21b34f77b\",\"sigs\":[{\"key\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"sig\":\"z0GgcwuKeBu8ZqOm6hBc1PE2GjqVg2-nSvJJrWEzRfYNTR_ZaMrT_OSc17zzmRS8_yqhTS7n_frveINZ_ufFBA\"}],\"v\":\"BIX1L\"}",
+        "leafHash": "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c"
+      },
+      {
+        "index": 2,
+        "entry": {
+          "v": "BIX1L",
+          "kind": "key-rotate",
+          "domain": "muster-gmbh.example",
+          "keys": [
+            "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+          ],
+          "payment": "c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c",
+          "issued": "2027-01-10T10:00:00Z",
+          "prev": "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53",
+          "sigs": [
+            {
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "sig": "jjIjz1OGVJnzOacD0WaLQRMBUEh_SfEBls1uFPCqk-_FjHgLVugVNAjPhsXEvjE1zeNJ385I9VToqoghO4psDw"
+            },
+            {
+              "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+              "sig": "FtDtfGrCaGSs81zYthO_6jVIY_tvx3oNsR5jhtFKAVf7Jo0bKJMJ_AuU-VyvK5BzXhoH-8NnppRByt5d89CeBw"
+            }
+          ]
+        },
+        "signedMessage": "BIX1L\n{\"domain\":\"muster-gmbh.example\",\"issued\":\"2027-01-10T10:00:00Z\",\"keys\":[\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"],\"kind\":\"key-rotate\",\"payment\":\"c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c\",\"prev\":\"d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53\",\"v\":\"BIX1L\"}",
+        "canonical": "{\"domain\":\"muster-gmbh.example\",\"issued\":\"2027-01-10T10:00:00Z\",\"keys\":[\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"],\"kind\":\"key-rotate\",\"payment\":\"c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c\",\"prev\":\"d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53\",\"sigs\":[{\"key\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"sig\":\"jjIjz1OGVJnzOacD0WaLQRMBUEh_SfEBls1uFPCqk-_FjHgLVugVNAjPhsXEvjE1zeNJ385I9VToqoghO4psDw\"},{\"key\":\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\",\"sig\":\"FtDtfGrCaGSs81zYthO_6jVIY_tvx3oNsR5jhtFKAVf7Jo0bKJMJ_AuU-VyvK5BzXhoH-8NnppRByt5d89CeBw\"}],\"v\":\"BIX1L\"}",
+        "leafHash": "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456"
+      },
+      {
+        "index": 3,
+        "entry": {
+          "v": "BIX1L",
+          "kind": "payment-change",
+          "domain": "muster-gmbh.example",
+          "keys": [
+            "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+          ],
+          "payment": "ef013fd4e4ce93c8a32f9a7230907c17b6798d8ea7002fc10f6342e06ace2943",
+          "issued": "2027-03-01T08:30:00Z",
+          "prev": "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+          "sigs": [
+            {
+              "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+              "sig": "llq2u4A8N2D02sKmEn0ibxyg9SyCEpge5mQAgaHe6LKukAA0myABYHl5FyBxSCRM1uIkgsLlCi-KXl_pPxeNAw"
+            }
+          ]
+        },
+        "signedMessage": "BIX1L\n{\"domain\":\"muster-gmbh.example\",\"issued\":\"2027-03-01T08:30:00Z\",\"keys\":[\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"],\"kind\":\"payment-change\",\"payment\":\"ef013fd4e4ce93c8a32f9a7230907c17b6798d8ea7002fc10f6342e06ace2943\",\"prev\":\"89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456\",\"v\":\"BIX1L\"}",
+        "canonical": "{\"domain\":\"muster-gmbh.example\",\"issued\":\"2027-03-01T08:30:00Z\",\"keys\":[\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"],\"kind\":\"payment-change\",\"payment\":\"ef013fd4e4ce93c8a32f9a7230907c17b6798d8ea7002fc10f6342e06ace2943\",\"prev\":\"89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456\",\"sigs\":[{\"key\":\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\",\"sig\":\"llq2u4A8N2D02sKmEn0ibxyg9SyCEpge5mQAgaHe6LKukAA0myABYHl5FyBxSCRM1uIkgsLlCi-KXl_pPxeNAw\"}],\"v\":\"BIX1L\"}",
+        "leafHash": "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906"
+      },
+      {
+        "index": 4,
+        "entry": {
+          "v": "BIX1L",
+          "kind": "key-publish",
+          "domain": "mustermann-bau.example",
+          "keys": [
+            "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+            "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+          ],
+          "payment": "ac4b9cf1329307c5c19d31fbd77ea70a39150fc4cb22560eade32ce21b34f77b",
+          "issued": "2027-03-02T07:00:00Z",
+          "prev": "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "sigs": [
+            {
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "sig": "8Va3daNqVVbFzR-V_uGf5YPLcjv4y726DMsS_nIXGPHI1fhBdk1hfP0gFmO4H0mvoCsEUJVzXU-n0iLUJ1r-AQ"
+            },
+            {
+              "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+              "sig": "ddpNRWJIdv1P6xb5EgOvrn0IVT3GmHTgqXEZb6IcHI0wPb4wNs-9OSAsTJliS8PD8h4TZIYqvAA_Gbwxr7xEBw"
+            }
+          ]
+        },
+        "signedMessage": "BIX1L\n{\"domain\":\"mustermann-bau.example\",\"issued\":\"2027-03-02T07:00:00Z\",\"keys\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"],\"kind\":\"key-publish\",\"payment\":\"ac4b9cf1329307c5c19d31fbd77ea70a39150fc4cb22560eade32ce21b34f77b\",\"prev\":\"27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c\",\"v\":\"BIX1L\"}",
+        "canonical": "{\"domain\":\"mustermann-bau.example\",\"issued\":\"2027-03-02T07:00:00Z\",\"keys\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"],\"kind\":\"key-publish\",\"payment\":\"ac4b9cf1329307c5c19d31fbd77ea70a39150fc4cb22560eade32ce21b34f77b\",\"prev\":\"27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c\",\"sigs\":[{\"key\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"sig\":\"8Va3daNqVVbFzR-V_uGf5YPLcjv4y726DMsS_nIXGPHI1fhBdk1hfP0gFmO4H0mvoCsEUJVzXU-n0iLUJ1r-AQ\"},{\"key\":\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\",\"sig\":\"ddpNRWJIdv1P6xb5EgOvrn0IVT3GmHTgqXEZb6IcHI0wPb4wNs-9OSAsTJliS8PD8h4TZIYqvAA_Gbwxr7xEBw\"}],\"v\":\"BIX1L\"}",
+        "leafHash": "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c"
+      },
+      {
+        "index": 5,
+        "entry": {
+          "v": "BIX1L",
+          "kind": "key-revoke",
+          "domain": "mustermann-bau.example",
+          "keys": [
+            "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+          ],
+          "revoked": [
+            "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ],
+          "payment": "ac4b9cf1329307c5c19d31fbd77ea70a39150fc4cb22560eade32ce21b34f77b",
+          "issued": "2027-03-03T07:00:00Z",
+          "prev": "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c",
+          "sigs": [
+            {
+              "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+              "sig": "Uys_HlygOeczf-uyj37KuH0-mDiymqVtUPBsw3ZX-BK6V28KuMDASucFxiVnVOFDSl--7sc4VWMhYLkZFBuNDg"
+            }
+          ]
+        },
+        "signedMessage": "BIX1L\n{\"domain\":\"mustermann-bau.example\",\"issued\":\"2027-03-03T07:00:00Z\",\"keys\":[\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"],\"kind\":\"key-revoke\",\"payment\":\"ac4b9cf1329307c5c19d31fbd77ea70a39150fc4cb22560eade32ce21b34f77b\",\"prev\":\"44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c\",\"revoked\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\"],\"v\":\"BIX1L\"}",
+        "canonical": "{\"domain\":\"mustermann-bau.example\",\"issued\":\"2027-03-03T07:00:00Z\",\"keys\":[\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"],\"kind\":\"key-revoke\",\"payment\":\"ac4b9cf1329307c5c19d31fbd77ea70a39150fc4cb22560eade32ce21b34f77b\",\"prev\":\"44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c\",\"revoked\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\"],\"sigs\":[{\"key\":\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\",\"sig\":\"Uys_HlygOeczf-uyj37KuH0-mDiymqVtUPBsw3ZX-BK6V28KuMDASucFxiVnVOFDSl--7sc4VWMhYLkZFBuNDg\"}],\"v\":\"BIX1L\"}",
+        "leafHash": "c1d7f4c0f34d4a9e47aa4e97027a1625948055f7f5a702ad4a8d206814be47ef"
+      },
+      {
+        "index": 6,
+        "entry": {
+          "v": "BIX1L",
+          "kind": "key-publish",
+          "domain": "musterstadt.example",
+          "keys": [
+            "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+          ],
+          "issued": "2027-03-04T12:00:00Z",
+          "sigs": [
+            {
+              "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+              "sig": "jJq_vm4BAE0F1ms_jtYDFM8YSRrsQdt0qKWM4A0bNNbRlrkVb0iW93bRIpfNeUab3uztPDU5iz02KPTfP-5LCw"
+            }
+          ]
+        },
+        "signedMessage": "BIX1L\n{\"domain\":\"musterstadt.example\",\"issued\":\"2027-03-04T12:00:00Z\",\"keys\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\"],\"kind\":\"key-publish\",\"v\":\"BIX1L\"}",
+        "canonical": "{\"domain\":\"musterstadt.example\",\"issued\":\"2027-03-04T12:00:00Z\",\"keys\":[\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\"],\"kind\":\"key-publish\",\"sigs\":[{\"key\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"sig\":\"jJq_vm4BAE0F1ms_jtYDFM8YSRrsQdt0qKWM4A0bNNbRlrkVb0iW93bRIpfNeUab3uztPDU5iz02KPTfP-5LCw\"}],\"v\":\"BIX1L\"}",
+        "leafHash": "077a16cc3d9adef4b307a8c35e4c4538e89ce03bc534d777a0679465e33750c5"
+      }
+    ],
+    "roots": [
+      {
+        "size": 1,
+        "root": "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53"
+      },
+      {
+        "size": 2,
+        "root": "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae"
+      },
+      {
+        "size": 3,
+        "root": "13e1bc9c3aee0d81ec4ef2583c7318655015e4d2711b9b88f673eaf302931301"
+      },
+      {
+        "size": 4,
+        "root": "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+      },
+      {
+        "size": 5,
+        "root": "4157347b65ddbc57012f58738bb13233e92243209f936cda5ab40e1369238b38"
+      },
+      {
+        "size": 6,
+        "root": "18da2f8badeb89a20e1a2f48e7b77d86cf02b4fb5e34b9aef10c62838741f0cb"
+      },
+      {
+        "size": 7,
+        "root": "3b4db29bc386d8d315184d7baa59a09f79004206c7739ee185f9d8e8bfeeb7d6"
+      }
+    ],
+    "inclusion": [
+      {
+        "index": 0,
+        "size": 1,
+        "proof": []
+      },
+      {
+        "index": 0,
+        "size": 2,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c"
+        ]
+      },
+      {
+        "index": 1,
+        "size": 2,
+        "proof": [
+          "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53"
+        ]
+      },
+      {
+        "index": 0,
+        "size": 3,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456"
+        ]
+      },
+      {
+        "index": 1,
+        "size": 3,
+        "proof": [
+          "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53",
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456"
+        ]
+      },
+      {
+        "index": 2,
+        "size": 3,
+        "proof": [
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae"
+        ]
+      },
+      {
+        "index": 0,
+        "size": 4,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767"
+        ]
+      },
+      {
+        "index": 1,
+        "size": 4,
+        "proof": [
+          "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767"
+        ]
+      },
+      {
+        "index": 2,
+        "size": 4,
+        "proof": [
+          "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae"
+        ]
+      },
+      {
+        "index": 3,
+        "size": 4,
+        "proof": [
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae"
+        ]
+      },
+      {
+        "index": 0,
+        "size": 5,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c"
+        ]
+      },
+      {
+        "index": 1,
+        "size": 5,
+        "proof": [
+          "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c"
+        ]
+      },
+      {
+        "index": 2,
+        "size": 5,
+        "proof": [
+          "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae",
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c"
+        ]
+      },
+      {
+        "index": 3,
+        "size": 5,
+        "proof": [
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae",
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c"
+        ]
+      },
+      {
+        "index": 4,
+        "size": 5,
+        "proof": [
+          "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+        ]
+      },
+      {
+        "index": 0,
+        "size": 6,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69"
+        ]
+      },
+      {
+        "index": 1,
+        "size": 6,
+        "proof": [
+          "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69"
+        ]
+      },
+      {
+        "index": 2,
+        "size": 6,
+        "proof": [
+          "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae",
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69"
+        ]
+      },
+      {
+        "index": 3,
+        "size": 6,
+        "proof": [
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae",
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69"
+        ]
+      },
+      {
+        "index": 4,
+        "size": 6,
+        "proof": [
+          "c1d7f4c0f34d4a9e47aa4e97027a1625948055f7f5a702ad4a8d206814be47ef",
+          "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+        ]
+      },
+      {
+        "index": 5,
+        "size": 6,
+        "proof": [
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c",
+          "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+        ]
+      },
+      {
+        "index": 0,
+        "size": 7,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "19c4cba1dc77c9d25859c8e6c2626674880ac2c65fd420b79df728af36a4f8ac"
+        ]
+      },
+      {
+        "index": 1,
+        "size": 7,
+        "proof": [
+          "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "19c4cba1dc77c9d25859c8e6c2626674880ac2c65fd420b79df728af36a4f8ac"
+        ]
+      },
+      {
+        "index": 2,
+        "size": 7,
+        "proof": [
+          "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae",
+          "19c4cba1dc77c9d25859c8e6c2626674880ac2c65fd420b79df728af36a4f8ac"
+        ]
+      },
+      {
+        "index": 3,
+        "size": 7,
+        "proof": [
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae",
+          "19c4cba1dc77c9d25859c8e6c2626674880ac2c65fd420b79df728af36a4f8ac"
+        ]
+      },
+      {
+        "index": 4,
+        "size": 7,
+        "proof": [
+          "c1d7f4c0f34d4a9e47aa4e97027a1625948055f7f5a702ad4a8d206814be47ef",
+          "077a16cc3d9adef4b307a8c35e4c4538e89ce03bc534d777a0679465e33750c5",
+          "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+        ]
+      },
+      {
+        "index": 5,
+        "size": 7,
+        "proof": [
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c",
+          "077a16cc3d9adef4b307a8c35e4c4538e89ce03bc534d777a0679465e33750c5",
+          "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+        ]
+      },
+      {
+        "index": 6,
+        "size": 7,
+        "proof": [
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69",
+          "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+        ]
+      }
+    ],
+    "consistency": [
+      {
+        "from": 1,
+        "to": 2,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c"
+        ]
+      },
+      {
+        "from": 1,
+        "to": 3,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456"
+        ]
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "proof": [
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456"
+        ]
+      },
+      {
+        "from": 1,
+        "to": 4,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767"
+        ]
+      },
+      {
+        "from": 2,
+        "to": 4,
+        "proof": [
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767"
+        ]
+      },
+      {
+        "from": 3,
+        "to": 4,
+        "proof": [
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+          "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae"
+        ]
+      },
+      {
+        "from": 1,
+        "to": 5,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c"
+        ]
+      },
+      {
+        "from": 2,
+        "to": 5,
+        "proof": [
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c"
+        ]
+      },
+      {
+        "from": 3,
+        "to": 5,
+        "proof": [
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+          "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae",
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c"
+        ]
+      },
+      {
+        "from": 4,
+        "to": 5,
+        "proof": [
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c"
+        ]
+      },
+      {
+        "from": 1,
+        "to": 6,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69"
+        ]
+      },
+      {
+        "from": 2,
+        "to": 6,
+        "proof": [
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69"
+        ]
+      },
+      {
+        "from": 3,
+        "to": 6,
+        "proof": [
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+          "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae",
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69"
+        ]
+      },
+      {
+        "from": 4,
+        "to": 6,
+        "proof": [
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69"
+        ]
+      },
+      {
+        "from": 5,
+        "to": 6,
+        "proof": [
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c",
+          "c1d7f4c0f34d4a9e47aa4e97027a1625948055f7f5a702ad4a8d206814be47ef",
+          "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+        ]
+      },
+      {
+        "from": 1,
+        "to": 7,
+        "proof": [
+          "27249131cedfe9fbd8da1ebe06e6469d745195a684a71d0401b4feafaaaa674c",
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "19c4cba1dc77c9d25859c8e6c2626674880ac2c65fd420b79df728af36a4f8ac"
+        ]
+      },
+      {
+        "from": 2,
+        "to": 7,
+        "proof": [
+          "c263bc2ceb5cca9d6af7af72278586dea4b1f62dcd8eb10a1dd20e83464b6767",
+          "19c4cba1dc77c9d25859c8e6c2626674880ac2c65fd420b79df728af36a4f8ac"
+        ]
+      },
+      {
+        "from": 3,
+        "to": 7,
+        "proof": [
+          "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+          "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906",
+          "5a48dcca65b967668f2cc6e62020215939dc5a5554352c8627a9941a81d2bcae",
+          "19c4cba1dc77c9d25859c8e6c2626674880ac2c65fd420b79df728af36a4f8ac"
+        ]
+      },
+      {
+        "from": 4,
+        "to": 7,
+        "proof": [
+          "19c4cba1dc77c9d25859c8e6c2626674880ac2c65fd420b79df728af36a4f8ac"
+        ]
+      },
+      {
+        "from": 5,
+        "to": 7,
+        "proof": [
+          "44acc09780eb914403cc63a3448308c84f1454cd15ee7d8da171249c4452546c",
+          "c1d7f4c0f34d4a9e47aa4e97027a1625948055f7f5a702ad4a8d206814be47ef",
+          "077a16cc3d9adef4b307a8c35e4c4538e89ce03bc534d777a0679465e33750c5",
+          "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+        ]
+      },
+      {
+        "from": 6,
+        "to": 7,
+        "proof": [
+          "081a08f2237c74701435c48fe870db286663199de2784bd8d6080f6264bd9e69",
+          "077a16cc3d9adef4b307a8c35e4c4538e89ce03bc534d777a0679465e33750c5",
+          "5d669ba36d1009a4a1dc1d4946e6ba857987c8a0f45226b70be373b9b2ad866b"
+        ]
+      }
+    ],
+    "checkpoints": [
+      {
+        "size": 4,
+        "text": "log.example/test\n4\nXWabo20QCaSh3B1JRua6hXmHyKD0Uia3C+NzubKthms=\n",
+        "note": "log.example/test\n4\nXWabo20QCaSh3B1JRua6hXmHyKD0Uia3C+NzubKthms=\n\n\u2014 log.example/test ZPmXxjA8n2fuB+pWozd7Y7tGHFFV53Oiz2m8QpWGk5pb5LvyTJAukBL+xeGvWGPE+xVTD8saNv32adhJe9F/mMRUrgk=\n"
+      },
+      {
+        "size": 7,
+        "text": "log.example/test\n7\nO02ym8OG2NMVGE17qlmgn3kAQgbHc57hhfnY6L/ut9Y=\n",
+        "note": "log.example/test\n7\nO02ym8OG2NMVGE17qlmgn3kAQgbHc57hhfnY6L/ut9Y=\n\n\u2014 log.example/test ZPmXxvfpXMXF1EdKSmdGXEjnpS5n2QfJXfwhNN9hcDPGq0cjigQ74tZ6D6+SnOE4OYuK3LzT66K7sV5cW+SxlxCN0wM=\n"
+      },
+      {
+        "size": 7,
+        "text": "log.example/test\n7\nO02ym8OG2NMVGE17qlmgn3kAQgbHc57hhfnY6L/ut9Y=\n",
+        "note": "log.example/test\n7\nO02ym8OG2NMVGE17qlmgn3kAQgbHc57hhfnY6L/ut9Y=\n\n\u2014 log.example/test ZPmXxvfpXMXF1EdKSmdGXEjnpS5n2QfJXfwhNN9hcDPGq0cjigQ74tZ6D6+SnOE4OYuK3LzT66K7sV5cW+SxlxCN0wM=\n\u2014 witness.example/w1 2baeDdd/nLy3gOfIXI/g7KTZbrtbLlRzeRKIbJNuKIcb1FAGZujx1lEmv2XgI4Qtt0WBI5NFaegZQ3+2OIl8bHURdQg=\n",
+        "cosigned": true
+      }
+    ],
+    "histories": [
+      {
+        "name": "the current file, changed four days ago",
+        "domain": "muster-gmbh.example",
+        "entries": [
+          0,
+          2,
+          3
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2027-03-01",
+            "revision": 2,
+            "validUntil": "2027-12-31",
+            "language": "de",
+            "supersedes": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE02120300000000202051",
+                "bic": "BYLADEM1001",
+                "holder": "Muster GmbH",
+                "default": true
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [
+          "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+        ],
+        "now": "2027-03-05T09:00:00Z",
+        "status": "match",
+        "since": "2027-03-01T08:30:00Z",
+        "changed": true,
+        "warnings": [
+          "payment-changed-recently"
+        ]
+      },
+      {
+        "name": "the current file, a month after the change",
+        "domain": "muster-gmbh.example",
+        "entries": [
+          0,
+          2,
+          3
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2027-03-01",
+            "revision": 2,
+            "validUntil": "2027-12-31",
+            "language": "de",
+            "supersedes": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE02120300000000202051",
+                "bic": "BYLADEM1001",
+                "holder": "Muster GmbH",
+                "default": true
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [
+          "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+        ],
+        "now": "2027-04-01T09:00:00Z",
+        "status": "match",
+        "since": "2027-03-01T08:30:00Z",
+        "changed": true,
+        "warnings": []
+      },
+      {
+        "name": "an older file: the company has changed its accounts since",
+        "domain": "muster-gmbh.example",
+        "entries": [
+          0,
+          2,
+          3
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2026-12-05",
+            "revision": 1,
+            "validUntil": "2027-12-31",
+            "language": "de"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE89370400440532013000",
+                "bic": "COBADEFFXXX",
+                "holder": "Muster GmbH",
+                "bank": "Musterbank Berlin",
+                "currency": "EUR",
+                "default": true
+              },
+              {
+                "iban": "DE02500105170137075030",
+                "holder": "Muster GmbH",
+                "bank": "Beispielbank",
+                "purpose": "Lastschriften"
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [
+          "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+        ],
+        "now": "2027-03-05T09:00:00Z",
+        "status": "outdated",
+        "warnings": [
+          "payment-outdated-in-log"
+        ]
+      },
+      {
+        "name": "a forged file: its accounts were never logged",
+        "domain": "muster-gmbh.example",
+        "entries": [
+          0,
+          2,
+          3
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2027-03-01",
+            "revision": 2,
+            "validUntil": "2027-12-31",
+            "language": "de",
+            "supersedes": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "GB82WEST12345698765432",
+                "holder": "Muster GmbH",
+                "default": true
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [],
+        "now": "2027-03-05T09:00:00Z",
+        "status": "not-in-log",
+        "warnings": [
+          "payment-not-in-log"
+        ]
+      },
+      {
+        "name": "first logging is not a change",
+        "domain": "muster-gmbh.example",
+        "entries": [
+          0
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2026-12-05",
+            "revision": 1,
+            "validUntil": "2027-12-31",
+            "language": "de"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE89370400440532013000",
+                "bic": "COBADEFFXXX",
+                "holder": "Muster GmbH",
+                "bank": "Musterbank Berlin",
+                "currency": "EUR",
+                "default": true
+              },
+              {
+                "iban": "DE02500105170137075030",
+                "holder": "Muster GmbH",
+                "bank": "Beispielbank",
+                "purpose": "Lastschriften"
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [
+          "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+        ],
+        "now": "2026-12-20T09:00:00Z",
+        "status": "match",
+        "since": "2026-12-14T09:00:00Z",
+        "changed": false,
+        "warnings": []
+      },
+      {
+        "name": "signed with a key the log shows revoked",
+        "domain": "mustermann-bau.example",
+        "entries": [
+          1,
+          4,
+          5
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2026-12-12",
+            "revision": 1,
+            "validUntil": "2027-06-30",
+            "language": "de"
+          },
+          "entity": {
+            "name": "Mustermann Bau GmbH",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Baustraße 7",
+              "postCode": "70173",
+              "city": "Stuttgart",
+              "country": "DE"
+            },
+            "vatId": "DE123456780",
+            "taxNumber": "99/123/45678",
+            "register": {
+              "court": "Amtsgericht Stuttgart",
+              "number": "HRB 999999"
+            },
+            "legalNotice": "Geschäftsführer: Max Mustermann. Prokuristin: Erika Beispiel. Sitz der Gesellschaft: Stuttgart.",
+            "representatives": [
+              "Max Mustermann",
+              "Erika Beispiel",
+              "Jonas Beispiel"
+            ],
+            "powers": [
+              {
+                "name": "Max Mustermann",
+                "capacity": "director",
+                "scope": "sole",
+                "keys": [
+                  {
+                    "alg": "Ed25519",
+                    "kid": "03396219237f75a6",
+                    "key": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0",
+                    "from": "2026-12-01"
+                  }
+                ]
+              },
+              {
+                "name": "Erika Beispiel",
+                "capacity": "prokura",
+                "scope": "joint",
+                "note": "Gesamtprokura mit dem Geschäftsführer."
+              },
+              {
+                "name": "Jonas Beispiel",
+                "capacity": "agent",
+                "scope": "sole",
+                "limit": {
+                  "amount": "10000.00",
+                  "currency": "EUR"
+                },
+                "note": "Handlungsvollmacht für Bestellungen bis 10.000 EUR je Auftrag."
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@mustermann-bau.example",
+              "note": "Bitte Bestellnummer und Bauvorhaben angeben.",
+              "orders": {
+                "numberRequired": true,
+                "references": [
+                  "BT-13",
+                  "BT-11"
+                ],
+                "via": [
+                  "email",
+                  "portal"
+                ],
+                "url": "https://lieferanten.mustermann-bau.example"
+              }
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE02100100100006820101",
+                "holder": "Mustermann Bau GmbH",
+                "bank": "Musterbank Stuttgart",
+                "currency": "EUR",
+                "default": true
+              },
+              {
+                "iban": "DE02300209000106531065",
+                "holder": "Mustermann Bau GmbH",
+                "bank": "Beispielbank",
+                "purpose": "Lastschriften"
+              }
+            ],
+            "termsDays": 30,
+            "discounts": [
+              {
+                "percent": "3",
+                "days": 7
+              },
+              {
+                "percent": "2",
+                "days": 14
+              }
+            ],
+            "methods": [
+              "sepa-credit-transfer",
+              "epc-qr"
+            ]
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@mustermann-bau.example",
+              "phone": "+49 711 000000-20",
+              "phones": [
+                {
+                  "value": "+49 711 000000-29",
+                  "label": "fax"
+                }
+              ],
+              "emails": [
+                {
+                  "value": "mahnwesen@mustermann-bau.example",
+                  "label": "Mahnwesen"
+                }
+              ]
+            },
+            {
+              "role": "purchasing",
+              "email": "einkauf@mustermann-bau.example",
+              "phone": "+49 711 000000-30"
+            }
+          ],
+          "channels": {
+            "website": "https://www.mustermann-bau.example",
+            "email": "info@mustermann-bau.example",
+            "emails": [
+              {
+                "value": "angebote@mustermann-bau.example",
+                "label": "Angebote"
+              }
+            ],
+            "phone": "+49 711 000000-0",
+            "phones": [
+              {
+                "value": "+49 170 0000000",
+                "label": "mobile"
+              }
+            ]
+          },
+          "trust": {
+            "domain": "mustermann-bau.example",
+            "logSalt": "wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t8"
+          },
+          "documents": [
+            {
+              "type": "de-freistellung-48b",
+              "issuer": "Finanzamt Musterstadt",
+              "number": "FB-2026-004711",
+              "validFrom": "2026-01-15",
+              "validUntil": "2028-12-31",
+              "hash": "0a43179641f00ea0247adb77bd29018a2c91da3e75d9a6d2c26f432481abdf99"
+            },
+            {
+              "type": "de-ust-1-tg",
+              "issuer": "Finanzamt Musterstadt",
+              "validFrom": "2026-02-01",
+              "validUntil": "2029-01-31",
+              "hash": "fa5a8ee96851b1782e1106b94dec02d73085db88e41ef3f6c58f61129b416dba"
+            },
+            {
+              "type": "de-unbedenklichkeit-kk",
+              "issuer": "Muster-Krankenkasse",
+              "validFrom": "2026-11-01",
+              "validUntil": "2027-01-31",
+              "hash": "85d166534ed5594957412643ad7fb89b3f7bd77d4b152e0b2389a0bb52c02e49"
+            },
+            {
+              "type": "de-unbedenklichkeit-bg",
+              "issuer": "Berufsgenossenschaft Musterbau",
+              "validFrom": "2026-10-01",
+              "validUntil": "2027-03-31",
+              "hash": "cc21d77c8378a09bbc5ebeadaed56d7c63c72c71ae1a5d0b87122e568e49cec7"
+            },
+            {
+              "type": "liability-insurance",
+              "issuer": "Muster Versicherung AG",
+              "number": "BHV-2026-778899",
+              "validUntil": "2027-12-31",
+              "coverage": {
+                "amount": "5000000.00",
+                "currency": "EUR"
+              },
+              "hash": "1082d33cac0601cce6a38265cdded98c3d2205a9070b19737b91c838042fff35"
+            },
+            {
+              "type": "vsme-report",
+              "issuer": "Mustermann Bau GmbH",
+              "url": "https://www.mustermann-bau.example/nachhaltigkeit/vsme-2025.pdf",
+              "hash": "b8c2116ff7c4c9f0a6b40f53a7dfbdf6c61e4b3a1ef9c0ba018cd5cea69427a3",
+              "note": "Basismodul, Geschäftsjahr 2025."
+            },
+            {
+              "type": "gdpr-dpa",
+              "issuer": "Mustermann Bau GmbH",
+              "url": "https://www.mustermann-bau.example/datenschutz/avv-vorlage.pdf",
+              "hash": "509d47bb4401855c68975edf86ee9e2c804e7b6396ecf6daf2d95fb5b0546407",
+              "serverCountries": [
+                "DE"
+              ]
+            }
+          ],
+          "places": [
+            {
+              "role": "delivery",
+              "name": "Lager Nord",
+              "address": {
+                "line1": "Hafenstraße 9",
+                "postCode": "70327",
+                "city": "Stuttgart",
+                "country": "DE"
+              },
+              "gln": "4012345000030",
+              "hours": "Mo-Th 07:00-15:30; Fr 07:00-12:00; PH off",
+              "note": "Anlieferung über Tor 3, Stapler vorhanden."
+            },
+            {
+              "role": "site",
+              "name": "Bauvorhaben Musterallee 1",
+              "address": {
+                "line1": "Musterallee 1",
+                "postCode": "70176",
+                "city": "Stuttgart",
+                "country": "DE"
+              },
+              "hours": "Mo-Fr 07:00-16:00",
+              "note": "Anlieferung nur nach Anmeldung beim Bauleiter."
+            }
+          ]
+        },
+        "signerKeys": [
+          "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+        ],
+        "now": "2027-04-01T09:00:00Z",
+        "status": "match",
+        "since": "2026-12-14T09:05:00Z",
+        "changed": false,
+        "warnings": [
+          "key-revoked-in-log"
+        ]
+      },
+      {
+        "name": "no entries: the domain does not log",
+        "domain": "erika-mustermann.example",
+        "entries": [],
+        "payload": {
+          "meta": {
+            "issued": "2026-12-05",
+            "revision": 1,
+            "validUntil": "2027-12-31",
+            "language": "de"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE89370400440532013000",
+                "bic": "COBADEFFXXX",
+                "holder": "Muster GmbH",
+                "bank": "Musterbank Berlin",
+                "currency": "EUR",
+                "default": true
+              },
+              {
+                "iban": "DE02500105170137075030",
+                "holder": "Muster GmbH",
+                "bank": "Beispielbank",
+                "purpose": "Lastschriften"
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [],
+        "now": "2027-04-01T09:00:00Z",
+        "status": "not-logged",
+        "warnings": []
+      },
+      {
+        "name": "a file without logSalt",
+        "domain": "muster-gmbh.example",
+        "entries": [
+          0,
+          2,
+          3
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2026-12-05",
+            "revision": 1,
+            "validUntil": "2027-12-31",
+            "language": "de"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE89370400440532013000",
+                "bic": "COBADEFFXXX",
+                "holder": "Muster GmbH",
+                "bank": "Musterbank Berlin",
+                "currency": "EUR",
+                "default": true
+              },
+              {
+                "iban": "DE02500105170137075030",
+                "holder": "Muster GmbH",
+                "bank": "Beispielbank",
+                "purpose": "Lastschriften"
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ]
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [],
+        "now": "2027-04-01T09:00:00Z",
+        "status": "no-commitment",
+        "warnings": []
+      },
+      {
+        "name": "an entry left out: the chain breaks",
+        "domain": "muster-gmbh.example",
+        "entries": [
+          0,
+          3
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2027-03-01",
+            "revision": 2,
+            "validUntil": "2027-12-31",
+            "language": "de",
+            "supersedes": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE02120300000000202051",
+                "bic": "BYLADEM1001",
+                "holder": "Muster GmbH",
+                "default": true
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [],
+        "now": "2027-04-01T09:00:00Z",
+        "status": "invalid",
+        "warnings": [
+          "log-history-invalid"
+        ]
+      },
+      {
+        "name": "entries of another domain",
+        "domain": "muster-gmbh.example",
+        "entries": [
+          0,
+          1
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2026-12-05",
+            "revision": 1,
+            "validUntil": "2027-12-31",
+            "language": "de"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE89370400440532013000",
+                "bic": "COBADEFFXXX",
+                "holder": "Muster GmbH",
+                "bank": "Musterbank Berlin",
+                "currency": "EUR",
+                "default": true
+              },
+              {
+                "iban": "DE02500105170137075030",
+                "holder": "Muster GmbH",
+                "bank": "Beispielbank",
+                "purpose": "Lastschriften"
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [],
+        "now": "2027-04-01T09:00:00Z",
+        "status": "invalid",
+        "warnings": [
+          "log-history-invalid"
+        ]
+      },
+      {
+        "name": "a changed commitment: the signature breaks",
+        "domain": "muster-gmbh.example",
+        "entryList": [
+          {
+            "v": "BIX1L",
+            "kind": "key-publish",
+            "domain": "muster-gmbh.example",
+            "keys": [
+              "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+            ],
+            "payment": "c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c",
+            "issued": "2026-12-14T09:00:00Z",
+            "sigs": [
+              {
+                "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+                "sig": "DPtst6-Gu2TNYhQrCdEDr-FuRJFWAK8pQxeWw7HLdCKkUbLnrZWQjm5yGcXbFCpCOx1yc1y0rYn4cNbvkDVlCQ"
+              }
+            ]
+          },
+          {
+            "v": "BIX1L",
+            "kind": "key-rotate",
+            "domain": "muster-gmbh.example",
+            "keys": [
+              "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+            ],
+            "payment": "c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c",
+            "issued": "2027-01-10T10:00:00Z",
+            "prev": "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53",
+            "sigs": [
+              {
+                "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+                "sig": "jjIjz1OGVJnzOacD0WaLQRMBUEh_SfEBls1uFPCqk-_FjHgLVugVNAjPhsXEvjE1zeNJ385I9VToqoghO4psDw"
+              },
+              {
+                "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+                "sig": "FtDtfGrCaGSs81zYthO_6jVIY_tvx3oNsR5jhtFKAVf7Jo0bKJMJ_AuU-VyvK5BzXhoH-8NnppRByt5d89CeBw"
+              }
+            ]
+          },
+          {
+            "v": "BIX1L",
+            "kind": "payment-change",
+            "domain": "muster-gmbh.example",
+            "keys": [
+              "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+            ],
+            "payment": "b1f2110cbeba57873f77629c7ec334a318083bb3858216b829fa8581c4bd9e79",
+            "issued": "2027-03-01T08:30:00Z",
+            "prev": "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+            "sigs": [
+              {
+                "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+                "sig": "llq2u4A8N2D02sKmEn0ibxyg9SyCEpge5mQAgaHe6LKukAA0myABYHl5FyBxSCRM1uIkgsLlCi-KXl_pPxeNAw"
+              }
+            ]
+          }
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2027-03-01",
+            "revision": 2,
+            "validUntil": "2027-12-31",
+            "language": "de",
+            "supersedes": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "GB82WEST12345698765432",
+                "holder": "Muster GmbH",
+                "default": true
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [],
+        "now": "2027-04-01T09:00:00Z",
+        "status": "invalid",
+        "warnings": [
+          "log-history-invalid"
+        ]
+      },
+      {
+        "name": "a key reset: no signature of the earlier keys",
+        "domain": "muster-gmbh.example",
+        "entryList": [
+          {
+            "v": "BIX1L",
+            "kind": "key-publish",
+            "domain": "muster-gmbh.example",
+            "keys": [
+              "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+            ],
+            "payment": "c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c",
+            "issued": "2026-12-14T09:00:00Z",
+            "sigs": [
+              {
+                "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+                "sig": "DPtst6-Gu2TNYhQrCdEDr-FuRJFWAK8pQxeWw7HLdCKkUbLnrZWQjm5yGcXbFCpCOx1yc1y0rYn4cNbvkDVlCQ"
+              }
+            ]
+          },
+          {
+            "v": "BIX1L",
+            "kind": "key-rotate",
+            "domain": "muster-gmbh.example",
+            "keys": [
+              "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+            ],
+            "payment": "c7f042a853dc69c335ab827efecb238234f9bba06398e50ccf8e445b8912c90c",
+            "issued": "2027-01-10T10:00:00Z",
+            "prev": "d964c38f12fbd64bad19cf7061c91977b976b5b52c346a4cd0deeabb1c740e53",
+            "sigs": [
+              {
+                "key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+                "sig": "jjIjz1OGVJnzOacD0WaLQRMBUEh_SfEBls1uFPCqk-_FjHgLVugVNAjPhsXEvjE1zeNJ385I9VToqoghO4psDw"
+              },
+              {
+                "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+                "sig": "FtDtfGrCaGSs81zYthO_6jVIY_tvx3oNsR5jhtFKAVf7Jo0bKJMJ_AuU-VyvK5BzXhoH-8NnppRByt5d89CeBw"
+              }
+            ]
+          },
+          {
+            "v": "BIX1L",
+            "kind": "payment-change",
+            "domain": "muster-gmbh.example",
+            "keys": [
+              "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc"
+            ],
+            "payment": "ef013fd4e4ce93c8a32f9a7230907c17b6798d8ea7002fc10f6342e06ace2943",
+            "issued": "2027-03-01T08:30:00Z",
+            "prev": "89254f78b009969ccb5ac30b6fbd1a83953401beaead62bca80e9c24b55bd456",
+            "sigs": [
+              {
+                "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+                "sig": "llq2u4A8N2D02sKmEn0ibxyg9SyCEpge5mQAgaHe6LKukAA0myABYHl5FyBxSCRM1uIkgsLlCi-KXl_pPxeNAw"
+              }
+            ]
+          },
+          {
+            "v": "BIX1L",
+            "kind": "key-rotate",
+            "domain": "muster-gmbh.example",
+            "keys": [
+              "3o8Unzm948mZcdxhQd2mr8Ghhd4Ur3xS9wL_Wqr1Gug"
+            ],
+            "payment": "ef013fd4e4ce93c8a32f9a7230907c17b6798d8ea7002fc10f6342e06ace2943",
+            "issued": "2027-03-20T08:00:00Z",
+            "prev": "16a88987ab87e26d1f113c1d32603c700f7db6f25f67727e66bdf162c004a906",
+            "sigs": [
+              {
+                "key": "3o8Unzm948mZcdxhQd2mr8Ghhd4Ur3xS9wL_Wqr1Gug",
+                "sig": "WG8_gBMsem_2IZl56-BWybveOJgndj-PFxkzNbj-NK3KfSqEf9rp2_2rr3c9XtmbZlybDUdMCzlR7HwpCq6MCA"
+              }
+            ]
+          }
+        ],
+        "payload": {
+          "meta": {
+            "issued": "2027-03-01",
+            "revision": 2,
+            "validUntil": "2027-12-31",
+            "language": "de",
+            "supersedes": "211df962142520ab7920f7a0b6ed042bd3337dfa03246f00ee6af9aa752e0ecb"
+          },
+          "entity": {
+            "name": "Muster GmbH",
+            "tradingName": "Muster Haustechnik",
+            "legalForm": "GmbH",
+            "address": {
+              "line1": "Musterstraße 12",
+              "line2": "Hinterhaus",
+              "postCode": "10115",
+              "city": "Berlin",
+              "country": "DE"
+            },
+            "vatId": "DE123456789",
+            "taxNumber": "30/123/45678",
+            "businessId": "DE123456789-00001",
+            "register": {
+              "court": "Amtsgericht Charlottenburg",
+              "number": "HRB 123456 B"
+            },
+            "legalNotice": "Geschäftsführerin: Erika Mustermann. Sitz der Gesellschaft: Berlin.",
+            "representatives": [
+              "Erika Mustermann"
+            ],
+            "ids": [
+              {
+                "scheme": "GLN",
+                "id": "4012345000009"
+              },
+              {
+                "scheme": "LEI",
+                "id": "5299000000000000EX42"
+              }
+            ]
+          },
+          "einvoice": {
+            "receive": {
+              "formats": [
+                "xrechnung-cii",
+                "xrechnung-ubl",
+                "zugferd-en16931"
+              ],
+              "email": "rechnung@muster-gmbh.example",
+              "peppolId": "9930:de123456789",
+              "note": "Bitte die Bestellnummer als Käuferreferenz angeben."
+            },
+            "send": {
+              "formats": [
+                "zugferd-en16931"
+              ]
+            }
+          },
+          "payment": {
+            "accounts": [
+              {
+                "iban": "DE02120300000000202051",
+                "bic": "BYLADEM1001",
+                "holder": "Muster GmbH",
+                "default": true
+              }
+            ],
+            "creditorId": "DE98ZZZ09999999999",
+            "termsDays": 14
+          },
+          "contacts": [
+            {
+              "role": "invoicing",
+              "email": "buchhaltung@muster-gmbh.example",
+              "phone": "+49 30 1234567-20",
+              "languages": [
+                "de",
+                "en"
+              ]
+            },
+            {
+              "role": "payables",
+              "name": "Max Beispiel",
+              "email": "kreditoren@muster-gmbh.example"
+            },
+            {
+              "role": "privacy",
+              "email": "datenschutz@muster-gmbh.example"
+            }
+          ],
+          "channels": {
+            "website": "https://www.muster-gmbh.example",
+            "email": "info@muster-gmbh.example",
+            "phone": "+49 30 1234567-0"
+          },
+          "trust": {
+            "domain": "muster-gmbh.example",
+            "evidence": [
+              {
+                "type": "register",
+                "url": "https://www.handelsregister.de",
+                "id": "Amtsgericht Charlottenburg HRB 123456 B"
+              },
+              {
+                "type": "vies",
+                "url": "https://ec.europa.eu/taxation_customs/vies/",
+                "id": "DE123456789"
+              }
+            ],
+            "logSalt": "oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8"
+          },
+          "ext": {
+            "example.muster-gmbh.oeffnungszeiten": "Mo-Fr 8-17 Uhr"
+          }
+        },
+        "signerKeys": [],
+        "now": "2027-03-25T09:00:00Z",
+        "status": "match",
+        "since": "2027-03-01T08:30:00Z",
+        "changed": true,
+        "warnings": [
+          "log-key-reset"
+        ]
+      }
+    ]
   }
 }

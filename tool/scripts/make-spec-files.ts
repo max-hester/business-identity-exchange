@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BIX_SCHEMA_1_0, BIX_SCHEMA_1_1, DIGEST_TAGS, b64u, canonical, checkDigest, digestRecord, digestValue, digestValuesOf, fileName, hex, keysFile, newKey, normalizeDigestValue, payloadHash, readDigestRecords, serialize, sign, signedMessage, unb64u, validate, versionFor, type BixFile, type BixPayload, type DigestTag } from '../src/bix.ts'
+import { checkEntry, checkHistory, checkpointText, consistencyProof, entryBytes, entrySignedMessage, inclusionProof, leafHash, LOG_COMMIT_PREFIX, merkleRoot, noteVerifierKey, paymentCommitment, signCheckpoint, signEntry, type LogEntry, type LogEntryBody } from '../src/tlog.ts'
 import { wellFormedCases } from './well-formed-cases.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -193,6 +194,120 @@ function digestVectors(): unknown {
   }
 }
 
+// The transparency log vectors (spec section 14): salted commitments, signed entries, the leaf
+// hashes, a tree of seven entries with every inclusion and consistency proof, signed checkpoints,
+// and histories a receiver must judge as written.
+function logVectors(): unknown {
+  const K1 = TEST_KEY
+  const K2 = OTHER_KEY
+  const LOG = newKey(seed(96))
+  const WITNESS = newKey(seed(200))
+  const origin = 'log.example/test'
+  const salt = (start: number): string => b64u(seed(start))
+  const src = (n: string): BixPayload => JSON.parse(readFileSync(join(root, 'examples/src', n + '.json'), 'utf8'))
+  const withSalt = (p: BixPayload, s: string): BixPayload => ({ ...p, trust: { ...p.trust, logSalt: s } })
+  const gmbh1 = withSalt(src('muster-gmbh'), salt(128))
+  const gmbh2: BixPayload = structuredClone(gmbh1)
+  gmbh2.meta = { ...gmbh2.meta, issued: '2027-03-01', revision: 2, supersedes: payloadHash(src('muster-gmbh')) }
+  gmbh2.payment!.accounts = [{ iban: 'DE02120300000000202051', bic: 'BYLADEM1001', holder: 'Muster GmbH', default: true }]
+  gmbh2.trust!.logSalt = salt(160)
+  const forged: BixPayload = structuredClone(gmbh2)
+  forged.payment!.accounts = [{ iban: 'GB82WEST12345698765432', holder: 'Muster GmbH', default: true }]
+  forged.trust!.logSalt = salt(64)
+  const bau = withSalt(src('mustermann-bau'), salt(192))
+  const commit = (p: BixPayload, domain: string): string => paymentCommitment(domain, p.payment!.accounts!.map((a) => a.iban), p.trust!.logSalt!)
+
+  const commitments = [
+    { name: 'muster-gmbh revision 1, two accounts', domain: 'muster-gmbh.example', ibans: gmbh1.payment!.accounts!.map((a) => a.iban), salt: gmbh1.trust!.logSalt! },
+    { name: 'muster-gmbh revision 2, new account, new salt', domain: 'muster-gmbh.example', ibans: ['DE02120300000000202051'], salt: gmbh2.trust!.logSalt! },
+    { name: 'the same accounts in another order and with spaces', domain: 'muster-gmbh.example', ibans: [...gmbh1.payment!.accounts!.map((a) => a.iban)].reverse().map((i) => i.replace(/(.{4})/g, '$1 ').trim()), salt: gmbh1.trust!.logSalt! },
+    { name: 'the same accounts under another domain', domain: 'andere.example', ibans: gmbh1.payment!.accounts!.map((a) => a.iban), salt: gmbh1.trust!.logSalt! },
+  ].map((c) => {
+    const list = [...new Set(c.ibans.map((i) => i.toUpperCase().replace(/[^A-Z0-9]/g, '')))].sort()
+    const message = LOG_COMMIT_PREFIX + canonical({ domain: c.domain, ibans: list, salt: c.salt })
+    return { ...c, saltHex: hex(unb64u(c.salt)), message, commitment: paymentCommitment(c.domain, c.ibans, c.salt) }
+  })
+
+  const leafHex = (e: LogEntry): string => hex(leafHash(entryBytes(e)))
+  const raw: [LogEntryBody, string[]][] = []
+  const entries: LogEntry[] = []
+  const add = (body: Omit<LogEntryBody, 'v' | 'prev'>, signers: string[]): LogEntry => {
+    const before = [...entries].reverse().find((e) => e.domain === body.domain)
+    const full: LogEntryBody = { v: 'BIX1L', ...body, ...(before ? { prev: leafHex(before) } : {}) }
+    const e = signEntry(full, signers)
+    raw.push([full, signers])
+    entries.push(e)
+    return e
+  }
+  const G = 'muster-gmbh.example'
+  const B = 'mustermann-bau.example'
+  add({ kind: 'key-publish', domain: G, keys: [K1.public], payment: commit(gmbh1, G), issued: '2026-12-14T09:00:00Z' }, [K1.private])
+  add({ kind: 'key-publish', domain: B, keys: [K1.public], payment: commit(bau, B), issued: '2026-12-14T09:05:00Z' }, [K1.private])
+  add({ kind: 'key-rotate', domain: G, keys: [K2.public], payment: commit(gmbh1, G), issued: '2027-01-10T10:00:00Z' }, [K1.private, K2.private])
+  add({ kind: 'payment-change', domain: G, keys: [K2.public], payment: commit(gmbh2, G), issued: '2027-03-01T08:30:00Z' }, [K2.private])
+  add({ kind: 'key-publish', domain: B, keys: [K1.public, K2.public], payment: commit(bau, B), issued: '2027-03-02T07:00:00Z' }, [K1.private, K2.private])
+  add({ kind: 'key-revoke', domain: B, keys: [K2.public], revoked: [K1.public], payment: commit(bau, B), issued: '2027-03-03T07:00:00Z' }, [K2.private])
+  // A domain that lists no account logs its keys only.
+  add({ kind: 'key-publish', domain: 'musterstadt.example', keys: [K1.public], issued: '2027-03-04T12:00:00Z' }, [K1.private])
+  entries.forEach((e, i) => {
+    const prev = [...entries.slice(0, i)].reverse().find((x) => x.domain === e.domain)
+    const c = checkEntry(e, prev)
+    if (c.problems.length || c.reset) throw new Error(`log entry ${i}: ${c.problems}`)
+  })
+
+  const leaves = entries.map((e) => leafHash(entryBytes(e)))
+  const roots = leaves.map((_, i) => ({ size: i + 1, root: hex(merkleRoot(leaves.slice(0, i + 1))) }))
+  const inclusion: unknown[] = []
+  const consistency: unknown[] = []
+  for (let n = 1; n <= leaves.length; n++) {
+    for (let i = 0; i < n; i++) inclusion.push({ index: i, size: n, proof: inclusionProof(leaves.slice(0, n), i).map(hex) })
+    for (let m = 1; m < n; m++) consistency.push({ from: m, to: n, proof: consistencyProof(leaves.slice(0, n), m).map(hex) })
+  }
+  const checkpoints = [4, 7].map((n) => {
+    const text = checkpointText(origin, n, merkleRoot(leaves.slice(0, n)))
+    return { size: n, text, note: signCheckpoint(text, origin, LOG.private) }
+  })
+  // A note with a second signature line, of a witness: the log key still opens it, and the witness line does not count for the log.
+  const cosigned = checkpoints[1].note + signCheckpoint(checkpoints[1].text, 'witness.example/w1', WITNESS.private).split('\n\n')[1]
+
+  const histories: unknown[] = []
+  const history = (name: string, domain: string, idx: number[], payload: BixPayload, now: string, signerKeys: string[] = [], list?: LogEntry[]): void => {
+    const es = list ?? idx.map((i) => entries[i])
+    const h = checkHistory(domain, es, { payload, signerKeys }, now)
+    histories.push({ name, domain, entries: list ? undefined : idx, ...(list ? { entryList: list } : {}), payload, signerKeys, now, status: h.status, ...(h.since ? { since: h.since, changed: h.changed } : {}), warnings: h.warnings.map((w) => w.code) })
+  }
+  history('the current file, changed four days ago', G, [0, 2, 3], gmbh2, '2027-03-05T09:00:00Z', [K2.public])
+  history('the current file, a month after the change', G, [0, 2, 3], gmbh2, '2027-04-01T09:00:00Z', [K2.public])
+  history('an older file: the company has changed its accounts since', G, [0, 2, 3], gmbh1, '2027-03-05T09:00:00Z', [K1.public])
+  history('a forged file: its accounts were never logged', G, [0, 2, 3], forged, '2027-03-05T09:00:00Z')
+  history('first logging is not a change', G, [0], gmbh1, '2026-12-20T09:00:00Z', [K1.public])
+  history('signed with a key the log shows revoked', B, [1, 4, 5], bau, '2027-04-01T09:00:00Z', [K1.public])
+  history('no entries: the domain does not log', 'erika-mustermann.example', [], gmbh1, '2027-04-01T09:00:00Z')
+  history('a file without logSalt', G, [0, 2, 3], src('muster-gmbh'), '2027-04-01T09:00:00Z')
+  history('an entry left out: the chain breaks', G, [0, 3], gmbh2, '2027-04-01T09:00:00Z')
+  history('entries of another domain', G, [0, 1], gmbh1, '2027-04-01T09:00:00Z')
+  const altered = structuredClone(entries[3])
+  altered.payment = commit(forged, G)
+  history('a changed commitment: the signature breaks', G, [], forged, '2027-04-01T09:00:00Z', [], [entries[0], entries[2], altered])
+  // The domain lost all its keys and starts over with a new one, signed by that key alone.
+  const K3 = newKey(seed(232))
+  const reset = signEntry({ v: 'BIX1L', kind: 'key-rotate', domain: G, keys: [K3.public], payment: commit(gmbh2, G), issued: '2027-03-20T08:00:00Z', prev: leafHex(entries[3]) }, [K3.private])
+  history('a key reset: no signature of the earlier keys', G, [], gmbh2, '2027-03-25T09:00:00Z', [], [entries[0], entries[2], entries[3], reset])
+
+  return {
+    about: 'Transparency log vectors (spec section 14). commitment = SHA-256 over UTF-8 of message. An entry is signed over "BIX1L\\n" + the canonical form of the entry without sigs; its leaf is the UTF-8 of the canonical form of the whole entry; leaf hash = SHA-256(0x00 || leaf), node hash = SHA-256(0x01 || left || right) (RFC 6962). Proofs are RFC 9162 audit paths, hashes in hex. Checkpoints are C2SP tlog-checkpoint signed notes; the signature line starts with U+2014. A history names the entries by their index in entries (or lists them in entryList) and gives the status and the warning codes of section 14.7.',
+    logKey: { seedHex: hex(seed(96)), public: LOG.public, origin, verifierKey: noteVerifierKey(origin, LOG.public) },
+    witnessKey: { seedHex: hex(seed(200)), public: WITNESS.public, name: 'witness.example/w1', verifierKey: noteVerifierKey('witness.example/w1', WITNESS.public) },
+    commitments,
+    entries: entries.map((e, i) => ({ index: i, entry: e, signedMessage: new TextDecoder().decode(entrySignedMessage(e)), canonical: new TextDecoder().decode(entryBytes(e)), leafHash: hex(leaves[i]) })),
+    roots,
+    inclusion,
+    consistency,
+    checkpoints: [...checkpoints, { size: 7, text: checkpoints[1].text, note: cosigned, cosigned: true }],
+    histories,
+  }
+}
+
 put(
   'test/vectors.json',
   json({
@@ -204,7 +319,8 @@ put(
     ],
     cases,
     digest: digestVectors(),
-  }),
+    log: logVectors(),
+  }).replace(/\u2014/g, '\\u2014'),
 )
 
 // The well-formedness cases: one case per line, so a diff shows which case changed.

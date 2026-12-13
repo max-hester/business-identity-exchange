@@ -6,8 +6,10 @@ message of every case in vectors.json, and checks every signature with the Ed255
 code of RFC 8032. It also checks well-formedness by the published JSON Schemas
 (spec/bix-1.0.schema.json, spec/bix-1.1.schema.json) and the rules a schema cannot say, as a
 1.0 reader and as a 1.1 reader. It also implements the DNS digest record of section 13
-(normalisation, scrypt digest, record parser, check) and reproduces its vectors. If this file
-and the TypeScript tool agree, the spec can be implemented twice.
+(normalisation, scrypt digest, record parser, check) and reproduces its vectors, and the
+transparency log of section 14 (salted commitment, entries, RFC 6962 and RFC 9162 Merkle tree and
+proofs, C2SP signed-note checkpoints, entry and history rules). If this file and the TypeScript
+tool agree, the spec can be implemented twice.
 """
 import base64
 import datetime
@@ -581,6 +583,305 @@ def check_digest_vectors(d, check):
     return len(d['values']) + len(d['make']) + len(d['records'])
 
 
+# --- Transparency log (section 14) ----------------------------------------------------------
+LOG_KINDS = ('key-publish', 'key-rotate', 'key-revoke', 'payment-change')
+LOG_SALT = re.compile(r'[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]')
+LOG_KEY = re.compile(r'[A-Za-z0-9_-]{43}')
+
+
+def payment_commitment(domain, ibans, salt):
+    if not LOG_SALT.fullmatch(salt):
+        raise ValueError('bad logSalt')
+    lst = sorted(set(re.sub(r'[^A-Z0-9]', '', i.translate(UPPER)) for i in ibans))
+    msg = 'BIX1L-payment\n' + canonical({'domain': normalize_domain(domain), 'ibans': lst, 'salt': salt})
+    return hashlib.sha256(msg.encode('utf-8')).hexdigest()
+
+
+def commitment_of(p, domain):
+    ibans = [a['iban'] for a in p.get('payment', {}).get('accounts', [])]
+    salt = p.get('trust', {}).get('logSalt')
+    return payment_commitment(domain, ibans, salt) if salt and ibans else None
+
+
+def entry_message(e):
+    return ('BIX1L\n' + canonical({k: v for k, v in e.items() if k != 'sigs'})).encode('utf-8')
+
+
+def leaf_hash(leaf):
+    return hashlib.sha256(b'\x00' + leaf).digest()
+
+
+def node_hash(a, b):
+    return hashlib.sha256(b'\x01' + a + b).digest()
+
+
+def entry_leaf_hash(e):
+    return leaf_hash(canonical(e).encode('utf-8'))
+
+
+def split(n):
+    k = 1
+    while k * 2 < n:
+        k *= 2
+    return k
+
+
+def mth(d):
+    if not d:
+        return hashlib.sha256(b'').digest()
+    if len(d) == 1:
+        return d[0]
+    k = split(len(d))
+    return node_hash(mth(d[:k]), mth(d[k:]))
+
+
+def path(m, d):
+    if len(d) == 1:
+        return []
+    k = split(len(d))
+    return path(m, d[:k]) + [mth(d[k:])] if m < k else path(m - k, d[k:]) + [mth(d[:k])]
+
+
+def subproof(m, d, whole):
+    if m == len(d):
+        return [] if whole else [mth(d)]
+    k = split(len(d))
+    return subproof(m, d[:k], whole) + [mth(d[k:])] if m <= k else subproof(m - k, d[k:], False) + [mth(d[:k])]
+
+
+def verify_inclusion(leaf, index, size, proof, root):
+    """RFC 9162 section 2.1.3.2."""
+    if index >= size:
+        return False
+    fn, sn, r = index, size - 1, leaf
+    for p in proof:
+        if sn == 0:
+            return False
+        if fn & 1 or fn == sn:
+            r = node_hash(p, r)
+            while not fn & 1 and fn != 0:
+                fn >>= 1
+                sn >>= 1
+        else:
+            r = node_hash(r, p)
+        fn >>= 1
+        sn >>= 1
+    return sn == 0 and r == root
+
+
+def verify_consistency(m, n, proof, root_m, root_n):
+    """RFC 9162 section 2.1.4.2, for 0 < m < n."""
+    if not 0 < m < n or not proof:
+        return False
+    if m & (m - 1) == 0:
+        proof = [root_m] + proof
+    fn, sn = m - 1, n - 1
+    while fn & 1:
+        fn >>= 1
+        sn >>= 1
+    fr = sr = proof[0]
+    for c in proof[1:]:
+        if sn == 0:
+            return False
+        if fn & 1 or fn == sn:
+            fr, sr = node_hash(c, fr), node_hash(c, sr)
+            while not fn & 1 and fn != 0:
+                fn >>= 1
+                sn >>= 1
+        else:
+            sr = node_hash(sr, c)
+        fn >>= 1
+        sn >>= 1
+    return sn == 0 and fr == root_m and sr == root_n
+
+
+def note_key_hash(name, pub):
+    return hashlib.sha256(name.encode('utf-8') + b'\n\x01' + pub).digest()[:4]
+
+
+def open_checkpoint(note, origin, pub):
+    """(origin, size, root) if a signature line of the log key holds; else raises."""
+    cut = note.rindex('\n\n')
+    text, sigs = note[:cut + 1], note[cut + 2:-1].split('\n')
+    ok = False
+    for line in sigs:
+        if not line.startswith('\u2014 '):
+            raise ValueError('signature line')
+        name, b64 = line[2:].split(' ')
+        raw = base64.b64decode(b64, validate=True)
+        if name == origin and len(raw) == 68 and raw[:4] == note_key_hash(origin, pub) and ed25519_verify(pub, text.encode('utf-8'), raw[4:]):
+            ok = True
+    if not ok:
+        raise ValueError('no signature of the log key')
+    lines = text[:-1].split('\n')
+    if lines[0] != origin or not re.fullmatch(r'0|[1-9][0-9]{0,15}', lines[1]):
+        raise ValueError('not a checkpoint of this log')
+    return lines[0], int(lines[1]), base64.b64decode(lines[2], validate=True)
+
+
+def check_entry(e, prev):
+    """(problems, reset): the rules of section 14.4."""
+    out = []
+    keys = e.get('keys') if isinstance(e.get('keys'), list) else []
+    revoked = e.get('revoked', [])
+    before = prev['keys'] if prev else []
+    for name, lst in (('keys', keys), ('revoked', revoked)):
+        if name == 'revoked' and 'revoked' not in e:
+            continue
+        if not 1 <= len(lst) <= 8 or not all(isinstance(k, str) and LOG_KEY.fullmatch(k) for k in lst) or lst != sorted(set(lst)):
+            out.append(name)
+    if e.get('v') != 'BIX1L' or e.get('kind') not in LOG_KINDS:
+        out.append('v or kind')
+    if set(e) - {'v', 'kind', 'domain', 'keys', 'revoked', 'payment', 'issued', 'prev', 'sigs'}:
+        out.append('unknown member')
+    try:
+        if normalize_domain(e.get('domain', '')) != e.get('domain'):
+            out.append('domain')
+    except ValueError:
+        out.append('domain')
+    if (e.get('kind') == 'key-revoke') != ('revoked' in e):
+        out.append('revoked')
+    if any(k in keys for k in revoked):
+        out.append('revoked key in keys')
+    if 'payment' in e and not re.fullmatch(r'[0-9a-f]{64}', e['payment']):
+        out.append('payment')
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', e.get('issued', '')):
+        out.append('issued')
+    if (prev is None) != ('prev' not in e):
+        out.append('prev')
+    if prev is not None:
+        if e.get('prev') != entry_leaf_hash(prev).hex():
+            out.append('prev is not the previous entry')
+        if e['issued'] < prev['issued']:
+            out.append('issued before prev')
+        if e['kind'] == 'payment-change':
+            if sorted(keys) != sorted(before) or e.get('payment') == prev.get('payment'):
+                out.append('payment-change')
+        elif e.get('payment') != prev.get('payment'):
+            out.append('key entry changes the payment')
+        if e['kind'] == 'key-publish' and not (all(k in keys for k in before) and len(keys) > len(before)):
+            out.append('key-publish')
+        if e['kind'] == 'key-rotate' and sorted(keys) == sorted(before):
+            out.append('key-rotate')
+        if e['kind'] == 'key-revoke' and not all(k in before for k in revoked):
+            out.append('key-revoke')
+    elif e.get('kind') != 'key-publish':
+        out.append('first entry')
+    sigs = e.get('sigs') if isinstance(e.get('sigs'), list) else []
+    if not 1 <= len(sigs) <= 4 or len({s.get('key') for s in sigs}) != len(sigs):
+        out.append('sigs')
+    msg = entry_message(e)
+    for s in sigs:
+        if s['key'] not in keys and not (s['key'] in before and s['key'] not in revoked):
+            out.append('signer not in force')
+        if not ed25519_verify(unb64u(s['key']), msg, unb64u(s['sig'])):
+            out.append('signature')
+    if not any(s['key'] in keys for s in sigs):
+        out.append('no signer in force after')
+    reset = prev is not None and not any(s['key'] in before and s['key'] not in revoked for s in sigs)
+    return out, reset
+
+
+def days_between(a, b):
+    t = lambda x: datetime.datetime.strptime(x, '%Y-%m-%dT%H:%M:%SZ')
+    return (t(b) - t(a)).total_seconds() / 86400
+
+
+def check_history(domain, entries, payload, signer_keys, now, recent=14):
+    """(status, since, changed, warning codes): section 14.7."""
+    d = normalize_domain(domain)
+    c = commitment_of(payload, d)
+    if not entries:
+        return 'not-logged', None, None, []
+    resets = []
+    for i, e in enumerate(entries):
+        if e.get('domain') != d or check_entry(e, entries[i - 1] if i else None)[0]:
+            return 'invalid', None, None, ['log-history-invalid']
+        if check_entry(e, entries[i - 1] if i else None)[1]:
+            resets.append(e['issued'])
+    w = []
+    revoked = {k for e in entries for k in e.get('revoked', [])}
+    if any(k in revoked for k in signer_keys):
+        w.append('key-revoked-in-log')
+    if resets and days_between(resets[-1], now) < recent:
+        w.append('log-key-reset')
+    if c is None:
+        return 'no-commitment', None, None, w
+    if entries[-1].get('payment') == c:
+        i = len(entries) - 1
+        while i > 0 and entries[i - 1].get('payment') == c:
+            i -= 1
+        changed = entries[i]['kind'] == 'payment-change'
+        if changed and days_between(entries[i]['issued'], now) < recent:
+            w.append('payment-changed-recently')
+        return 'match', entries[i]['issued'], changed, w
+    if any(e.get('payment') == c for e in entries):
+        return 'outdated', None, None, w + ['payment-outdated-in-log']
+    return 'not-in-log', None, None, w + ['payment-not-in-log']
+
+
+def check_log_vectors(L, check):
+    n = 0
+    for c in L['commitments']:
+        check(hashlib.sha256(c['message'].encode('utf-8')).hexdigest() == c['commitment'], 'log commitment message: ' + c['name'])
+        check(payment_commitment(c['domain'], c['ibans'], c['salt']) == c['commitment'], 'log commitment: ' + c['name'])
+        check(b64u(bytes.fromhex(c['saltHex'])) == c['salt'], 'log salt: ' + c['name'])
+        n += 1
+    same = [c['commitment'] for c in L['commitments']]
+    check(same[0] == same[2] and same[0] != same[3] and same[0] != same[1], 'log commitment: order and spaces do not count, domain and salt do')
+    entries = [x['entry'] for x in L['entries']]
+    leaves = []
+    for i, x in enumerate(L['entries']):
+        e = x['entry']
+        check(canonical(e) == x['canonical'], 'log entry %d: canonical' % i)
+        check(entry_message(e).decode('utf-8') == x['signedMessage'], 'log entry %d: signed message' % i)
+        check(entry_leaf_hash(e).hex() == x['leafHash'], 'log entry %d: leaf hash' % i)
+        prev = next((p for p in reversed(entries[:i]) if p['domain'] == e['domain']), None)
+        problems, reset = check_entry(e, prev)
+        check(problems == [] and not reset, 'log entry %d: %r' % (i, problems))
+        leaves.append(bytes.fromhex(x['leafHash']))
+        n += 1
+    roots = {r['size']: bytes.fromhex(r['root']) for r in L['roots']}
+    for size, root in roots.items():
+        check(mth(leaves[:size]) == root, 'log root %d' % size)
+    for p in L['inclusion']:
+        proof = [bytes.fromhex(h) for h in p['proof']]
+        name = 'log inclusion %d in %d' % (p['index'], p['size'])
+        check(path(p['index'], leaves[:p['size']]) == proof, name + ': proof')
+        check(verify_inclusion(leaves[p['index']], p['index'], p['size'], proof, roots[p['size']]), name + ': verify')
+        if proof:
+            check(not verify_inclusion(leaves[p['index']], p['index'], p['size'], proof[:-1] + [bytes(32)], roots[p['size']]), name + ': a changed proof must fail')
+        if p['size'] > 1:
+            check(not verify_inclusion(leaves[p['index']], (p['index'] + 1) % p['size'], p['size'], proof, roots[p['size']]), name + ': another index must fail')
+        n += 1
+    for p in L['consistency']:
+        proof = [bytes.fromhex(h) for h in p['proof']]
+        name = 'log consistency %d to %d' % (p['from'], p['to'])
+        check(subproof(p['from'], leaves[:p['to']], True) == proof, name + ': proof')
+        check(verify_consistency(p['from'], p['to'], proof, roots[p['from']], roots[p['to']]), name + ': verify')
+        check(not verify_consistency(p['from'], p['to'], proof, roots[p['from']], bytes(32)), name + ': another new root must fail')
+        n += 1
+    lk = L['logKey']
+    pub = unb64u(lk['public'])
+    check(lk['verifierKey'] == '%s+%s+%s' % (lk['origin'], note_key_hash(lk['origin'], pub).hex(), base64.b64encode(b'\x01' + pub).decode()), 'log verifier key')
+    for c in L['checkpoints']:
+        origin, size, root = open_checkpoint(c['note'], lk['origin'], pub)
+        check(size == c['size'] and root == roots[size] and c['note'].startswith(c['text'] + '\n'), 'log checkpoint %d' % size)
+        try:
+            open_checkpoint(c['note'].replace('\n%d\n' % size, '\n%d\n' % (size + 1)), lk['origin'], pub)
+            check(False, 'log checkpoint %d: a changed size must not open' % size)
+        except ValueError:
+            pass
+        n += 1
+    for h in L['histories']:
+        es = h.get('entryList') or [entries[i] for i in h['entries']]
+        status, since, changed, warnings = check_history(h['domain'], es, h['payload'], h['signerKeys'], h['now'])
+        check(status == h['status'] and warnings == h['warnings'], 'log history %s: %s %r' % (h['name'], status, warnings))
+        check(since == h.get('since') and changed == h.get('changed'), 'log history %s: since' % h['name'])
+        n += 1
+    return n
+
+
 def main():
     with open(os.path.join(HERE, 'vectors.json'), encoding='utf-8') as f:
         vectors = json.load(f)
@@ -632,8 +933,9 @@ def main():
             examples += 1
 
     digests = check_digest_vectors(vectors['digest'], check)
+    logs = check_log_vectors(vectors['log'], check)
 
-    print('python: %d vectors, %d well-formedness cases, %d example files, %d digest cases, %s' % (len(vectors['cases']), len(well_formed), examples, digests, 'all reproduced' if not bad else '%d failures' % bad))
+    print('python: %d vectors, %d well-formedness cases, %d example files, %d digest cases, %d log cases, %s' % (len(vectors['cases']), len(well_formed), examples, digests, logs, 'all reproduced' if not bad else '%d failures' % bad))
     return 1 if bad else 0
 
 

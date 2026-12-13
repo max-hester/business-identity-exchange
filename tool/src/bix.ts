@@ -151,7 +151,8 @@ export interface BixPayload {
   payment?: { accounts?: BixAccount[]; creditorId?: string; termsDays?: number; discounts?: { percent: string; days: number }[]; methods?: string[] }
   contacts?: BixContact[]
   channels?: { website?: string; email?: string; phone?: string; fax?: string; phones?: BixLabelled[]; emails?: BixLabelled[] }
-  trust?: { domain?: string; evidence?: { type: string; url?: string; id?: string }[] }
+  /** logSalt: 1.1 draft 3. The secret salt of the payment commitment in a transparency log (section 14). */
+  trust?: { domain?: string; evidence?: { type: string; url?: string; id?: string }[]; logSalt?: string }
   documents?: BixDocument[]
   places?: BixPlace[]
   ext?: Record<string, unknown>
@@ -453,6 +454,8 @@ function schema11(): Schema {
   p.channels.properties.emails = list(ref('labelledEmail'), 10)
   p.payment.properties.discounts = list(obj(['percent', 'days'], { percent: ref('percent'), days: { type: 'integer', minimum: 1, maximum: 365 } }), 5)
   p.payment.properties.methods = list(ref('token'), 20)
+  // Draft 3: 32 random bytes, base64url in canonical form (the last character carries 2 zero bits).
+  p.trust.properties.logSalt = { type: 'string', pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$' }
   p.einvoice.properties.receive.properties.orders = obj([], {
     numberRequired: { type: 'boolean' },
     references: list({ type: 'string', pattern: '^BT-[0-9]{1,3}$' }, 20),
@@ -573,6 +576,7 @@ export function uses11(p: BixPayload): boolean {
     p.payment?.discounts ||
     p.payment?.methods ||
     p.einvoice?.receive?.orders ||
+    p.trust?.logSalt ||
     (Array.isArray(p.contacts) && p.contacts.some((x) => x?.phones || x?.emails))
   )
 }

@@ -1,6 +1,6 @@
 # Guide: implement BIX
 
-Author: Max Hester. Status: Draft 1, 05.12.2026; BIX 1.1 parts and DNS digest record 12.12.2026.
+Author: Max Hester. Status: Draft 1, 05.12.2026; BIX 1.1 parts and DNS digest record 12.12.2026; transparency log 14.12.2026.
 
 This guide is for a developer who writes a BIX reader or writer. It is in English
 only. It does not replace [the specification](../spec/BIX-1.1.md); where the two
@@ -275,6 +275,39 @@ in `tool/src/cli.ts`. Tests inject DNS answers through the environment variable
 `BIX_TEST_DNS` (a JSON object of name to list of TXT values), so they never touch the
 network.
 
+## 7a. The transparency log (section 14, draft 3)
+
+Optional. A domain signs one entry per change of keys or accounts and sends it to a
+public log; a receiver checks a file against the domain's entries.
+
+**Commitment** (14.3). `SHA-256(utf8("BIX1L-payment\n" + canonical({domain, ibans, salt})))`,
+hex. `ibans` normalised as for the digest record, unique, sorted. `salt` is
+`trust.logSalt` as written: 32 random bytes, base64url. A writer draws a new salt when,
+and only when, the set of IBANs changes.
+
+**Entry** (14.4). A canonical JSON object with `v`, `kind`, `domain`, `keys`, `revoked`
+(key-revoke only), `payment`, `issued`, `prev`, `sigs`. Each signature is Ed25519 over
+`"BIX1L\n" + canonical(entry without sigs)`. The leaf is the canonical form of the
+whole entry. Implement the kind rules, the signer rule and the reset flag exactly; the
+vectors test each.
+
+**Tree and checkpoint** (14.5). RFC 6962 hashes and proofs, RFC 9162 checks, C2SP
+`tlog-checkpoint` in a C2SP `signed-note`. Do not write your own proof format: any
+Certificate Transparency, sumdb or Sigstore library fits. `golang.org/x/mod/sumdb/tlog`
+and `.../note` accept the vectors unchanged.
+
+**History** (14.7). Judge the latest entry against the file's commitment: `match`,
+`outdated`, `not-in-log`, `not-logged`, `no-commitment`, `invalid`; warn
+`payment-changed-recently` and `log-key-reset` inside the recent window (14 days by
+default). Keep the newest checkpoint per log and check consistency on each new one. An
+unreachable log fails open with a notice, never silently.
+
+The reference tool: `paymentCommitment`, `commitmentOf`, `signEntry`, `checkEntry`,
+`merkleRoot`, `inclusionProof`, `consistencyProof`, `verifyInclusion`,
+`verifyConsistency`, `checkpointText`, `signCheckpoint`, `openCheckpoint`,
+`checkHistory` in `tool/src/tlog.ts`. It has no network code yet: submission, tiles and
+the domain list (14.5) are left to the product.
+
 ## 8. Writing files
 
 - Write the payload with a higher `revision` each time. The issue day as a number (`20261205`) is allowed.
@@ -335,12 +368,13 @@ The test keys are public. A signature made with them proves nothing.
 [test/check_vectors.py](../test/check_vectors.py) is a second implementation of the
 core in plain Python with no packages: canonical form, hash, file name, signed
 message, Ed25519 verification after RFC 8032, the well-formed check for 1.0 and
-1.1 readers, and the DNS digest record (normalisation, digest, parser, check). The schema check reads the published schema files, so as a 1.0 reader it
+1.1 readers, the DNS digest record (normalisation, digest, parser, check), and the
+transparency log (commitment, entries, Merkle tree and proofs, checkpoints, history). The schema check reads the published schema files, so as a 1.0 reader it
 uses the frozen 1.0 schema. It shares no code with the TypeScript tool.
 
 ```
 $ python3 test/check_vectors.py
-python: 5 vectors, 38 well-formedness cases, 11 example files, 42 digest cases, all reproduced
+python: 5 vectors, 42 well-formedness cases, 11 example files, 42 digest cases, 75 log cases, all reproduced
 ```
 
 `npm test` runs the TypeScript tests and then this check. Read the Python file first
@@ -399,6 +433,7 @@ A reader:
 - [ ] Compares full hashes, never the eight digits of the name.
 - [ ] Escapes text from a file before showing it.
 - [ ] If it reads DNS digest records: reproduces the `digest` vectors; keeps the result of section 7 unchanged; names the domain with every DNS confirmation and never says "valid" for it; stops on `iban-not-in-dns`; never takes the domain for IBAN continuity from the new file.
+- [ ] If it reads a transparency log: reproduces the `log` vectors; checks inclusion, the entry rules and the `prev` chain; keeps the newest checkpoint per log and checks consistency; stops on `payment-not-in-log`; warns inside the recent window; fails open with a visible notice when the log cannot be reached; never lets a log match change the result of section 7.
 
 A writer:
 
@@ -411,5 +446,6 @@ A writer:
 - [ ] Keeps the private key out of the file, the mail system and backups that others can read.
 - [ ] Embeds in a PDF before the PDF is signed or sealed.
 - [ ] If it publishes a DNS digest record: publishes it before the file, lists every account it asks to be paid to, updates it with each account change (and each file, if `f` is set), and leaves `iban` out for a private account.
+- [ ] If it uses a transparency log: draws a new `trust.logSalt` with every change of accounts and only then; submits the entry before it sends the file; never puts the salt in a log or reuses the DNS digest salt; watches the log for entries under its domain.
 
 Comments and mistakes: open an issue at https://github.com/max-hester/business-identity-exchange.

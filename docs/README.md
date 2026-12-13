@@ -1,6 +1,6 @@
 # BIX documentation
 
-Author: Max Hester. Status: Draft 1, 05.12.2026; DNS digest record 12.12.2026. Licence of this documentation: CC BY 4.0.
+Author: Max Hester. Status: Draft 1, 05.12.2026; DNS digest record 12.12.2026; transparency log 14.12.2026. Licence of this documentation: CC BY 4.0.
 
 BIX (Business Identity Exchange) is a small file that says who a company is, for the
 people and programs that invoice it or pay it. The file can be signed with a key that
@@ -22,7 +22,7 @@ This page tells you what to read, in which order. Deutsch: [docs/de/README.md](d
 1. [The one-pager](../papers/BIX-onepager.en.md).
 2. [Guide: receive and check a file](guide-receive.md): open it, check it, the four results, what to do when the bank account has changed, what you still do by hand.
 3. [The white paper](../papers/BIX-whitepaper.en.md): how BIX sits beside Verification of Payee, the e-invoice and the identity standards.
-4. [The specification](../spec/BIX-1.1.md), sections 3.10, 7, 8, 11 and 13 (the DNS digest record), if you set the rules for your accounts payable desk.
+4. [The specification](../spec/BIX-1.1.md), sections 3.10, 7, 8, 11, 13 (the DNS digest record) and 14 (the transparency log), if you set the rules for your accounts payable desk.
 
 ### You are a developer and implement the format
 
@@ -170,6 +170,18 @@ section 8). It holds short digests of your IBANs and other values at
 `_bix-digest.<your domain>`. A partner checks one value against it, from an unsigned
 file or from a plain PDF invoice. Its software shows "Unsigned, IBAN confirmed by DNS
 of your domain", never "valid": DNS confirms the value, not who wrote the file.
+
+### Can my partners see when my bank details changed, and can I see who changes them?
+
+Yes, if you use a transparency log (specification, section 14, since 1.1 draft 3; it is
+optional). You sign a short entry with your domain key for each change of keys or
+accounts and send it to a public log. The entry holds your domain, your public keys and a
+commitment to your accounts, never the IBAN: the commitment is made with a secret salt
+that sits only inside your file. A partner who holds your file checks that its accounts
+are the ones you logged, and when they changed; a change of a few days ago gets a
+warning, because that is when most frauds happen. You, or a service, watch the log for
+entries under your domain: an entry you did not make means your key is stolen. No log is
+operated yet; the format, the rules and the test vectors are done.
 
 ### Who can read the file?
 

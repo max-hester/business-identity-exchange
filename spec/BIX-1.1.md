@@ -1,7 +1,13 @@
 # BIX 1.1 -- Business Identity Exchange
 
-Status: draft 2, 12.12.2026. Licence: CC BY 4.0. Replaces nothing: BIX 1.0 (draft 1,
+Status: draft 3, 14.12.2026. Licence: CC BY 4.0. Replaces nothing: BIX 1.0 (draft 1,
 05.12.2026) stays in force, and every 1.0 file is a 1.1 file.
+
+Draft 3 adds the transparency log (section 14): an optional public, append-only log of a
+domain's key and payment-data changes, built on RFC 9162 and the C2SP checkpoint and tile
+formats. It adds one optional member, `trust.logSalt` (section 14.3), which holds the
+secret salt of the payment commitment. Because 1.1 is still a draft, the member is part of
+1.1 (section 14.2).
 
 Draft 2 adds the DNS digest record (section 13): a domain publishes short digests of
 single values of its file, such as an IBAN, so a receiver can check one value against
@@ -258,6 +264,7 @@ Section 9.
 |---|---|
 | `domain` | The domain the company signs with. Lower case; an international name in its `xn--` form. |
 | `evidence` | Pointers to public records a person can check: each `type` (known: `register`, `vies`, `lei`, `imprint`), and `url`, `id` or both. |
+| `logSalt` | Draft 3. The secret salt of the payment commitment of a transparency log: 32 random bytes, base64url (43 characters). Section 14.3. |
 
 The payload never says where keys are. Keys are found from the signing domain
 alone (section 6). A URL in the file that pointed to keys would let a forger point
@@ -483,6 +490,9 @@ Rules for the reader:
 A company that retires a key keeps it in the file with an `until` date, and
 re-issues its BIX file under the new key before that date.
 
+Draft 3: the key file MAY carry `logs`, a list of the origins of the transparency logs
+the company submits to (section 14.11). A reader that does not use it ignores it.
+
 ### 6.2 The DNS record
 
 For a company that cannot put a file on its web server: one TXT record per key at
@@ -554,6 +564,12 @@ Besides the result, a reader SHOULD warn:
 | `value-not-in-dns` | Draft 2. Another value is not among the digests its tag publishes. Section 13.6. |
 | `file-not-current` | Draft 2. The digest record has `f`, and it is not the start of the content hash of the file. Section 13.6. |
 | `digest-record-invalid` | Draft 2. The domain has a digest record that is malformed. Nothing is checked against it. Section 13.2. |
+| `payment-not-in-log` | Draft 3. The domain logs, and the file's payment commitment is in none of its entries. Weight as `iban-changed-unproven`. Section 14.7. |
+| `payment-outdated-in-log` | Draft 3. The domain has logged other accounts since this file. Section 14.7. |
+| `payment-changed-recently` | Draft 3. The log shows the file's accounts brought in by a change within the recent window. Section 14.7. |
+| `key-revoked-in-log` | Draft 3. A key that signed the file is revoked in the log. Section 14.7. |
+| `log-key-reset` | Draft 3. The domain started over with new keys within the recent window. Section 14.7. |
+| `log-history-invalid` | Draft 3. The domain's entries in a log do not hold. Nothing is taken from that log. Section 14.7. |
 
 ## 8. Replacing a file the receiver holds
 
@@ -615,6 +631,7 @@ named contact, is personal data under the GDPR.
 - `entity.powers` (1.1) names people and may carry their keys and limits. Representatives in the commercial register are public; limits and keys are not. A writer MUST list a person in `powers` only with that person's knowledge, and SHOULD leave `limit` and `keys` out of a file it publishes on its website.
 - A named person in a `place` note or a document note is personal data too. Role names are preferred.
 - **The DNS digest record (draft 2) is public, and so is its salt.** Anyone can test a guess against it: is `DE89370400440532013000` the account of `muster-gmbh.example`? The scrypt cost (section 13.8) makes each guess cost about 0.12 seconds of one processor core and 32 MiB of memory, and the salt of each domain stops a table computed once for all domains. It does not make a targeted search impossible. A German IBAN of a known bank has 10^10 candidates (ten digits of account number; the IBAN check digits follow from them). Trying all costs about 1.2 x 10^9 core-seconds, about 325,000 core-hours: at cloud prices of a few cents per core-hour, some thousands of euros per bank code, or 3.8 years on the 18-thread laptop the figures were measured on. The 32-bit digest leaves about 2.3 candidates of the 10^10 per digest, but most German banks also put a check digit into the account number, which cuts the candidates and the cost by about ten; then the true account is usually the only one left. So the truncation is no privacy protection for a single account; only the cost is, and only against an attacker who would not pay a few hundred to a few thousand euros. A VAT ID (DE: 10^8 candidates) takes about 3,250 core-hours; a role mailbox is guessed in a few tries.
+- **The transparency log (draft 3)** holds the domain, its public keys, times and a commitment to the accounts under a secret 256-bit salt that only holders of the file have. It discloses no account, but it does disclose when a domain changed its accounts; for a sole trader whose domain is his name that is personal data. Section 14.12.
 - Business IBANs, VAT IDs and tax numbers are printed on every invoice, so for them the record says nothing new to anyone who has had an invoice. A sole trader's private account is personal data: a company SHOULD publish `iban` only for business accounts, and a sole trader who invoices from a private account SHOULD leave `iban` out. Every field of the record is opt-in. `mail` SHOULD list role mailboxes only (`rechnung@...`), never a person's address.
 
 ## 10. Carrying a file
@@ -657,6 +674,8 @@ note. A vCard is never turned back into a BIX file.
 - **DNS digest record: caching.** Resolvers keep a record for its TTL. A company that changes an account publishes the new record first, waits out the TTL of the old one, then sends the new file; a receiver may otherwise see `iban-not-in-dns` for a genuine new account, and should then ask, not pay. A TTL of one hour (3600) is a fair choice. A reader MAY cache a digest record for its TTL, at most a day.
 - **DNS digest record: changing the salt.** A new `s` changes every digest. A company MAY change it at any time, and replaces the whole record at once; there is no overlap and no announcement. Changing it does not undo what was already learned from the old record.
 - **DNS digest record: forgery.** A forger cannot choose an IBAN freely: it must be an account he controls. His chance that one such account matches one published digest is 1 in 2^32, about 1 in 4.3 billion (section 13.7).
+- **DNS digest record: no secret.** The salt of the digest record is public by design, so a targeted search finds an account behind a digest for some hundreds to some thousands of euros of computing (section 9). The commitment of the transparency log is built differently, with a secret salt, and the two never share a salt (section 14.13).
+- **Transparency log (draft 3).** Equivocation, hidden entries, flooding, stolen keys and timing: section 14.13.
 - **The algorithm.** Ed25519 only. A reader MUST refuse any other `alg` in a 1.0 or 1.1 signature. A later version can add algorithms; an eIDAS seal (X.509) would be a new signature kind beside the domain key.
 
 ## 12. Test vectors
@@ -672,7 +691,7 @@ example lists. `digest` in `test/vectors.json` holds the DNS digest vectors of s
 13: single values in the forms people write them with their normalised form and digest
 under a fixed salt, records made from the examples, and records a reader must read,
 refuse or ignore, with the result of each value checked. Both implementations
-reproduce them.
+reproduce them. `log` holds the transparency log vectors of section 14 (section 14.14).
 
 ## 13. DNS digest record (draft 2)
 
@@ -861,3 +880,360 @@ section 9.
 - To change an account: publish the new record (old account out, new account in, or both while both are in use), wait out the TTL of the old record, then send the new file signed as section 8 asks.
 - A new salt is allowed at any time. It needs every digest computed again. Keep the salt if the record is to be updated without changing it.
 - A company that cannot keep the record current SHOULD remove it rather than leave it wrong: a stale `iban` stops genuine payments.
+
+## 14. Transparency log (draft 3)
+
+### 14.1 Purpose
+
+A transparency log is a public list of the key and payment-data changes of domains, to
+which entries are only ever added. It is built like Certificate Transparency (RFC 9162):
+a Merkle tree, signed tree heads, inclusion and consistency proofs. It answers three
+questions a single file cannot:
+
+- **Is this the payment data the domain has declared, and since when?** A receiver sees when the accounts of a domain last changed. A change of a few days ago is the moment of most frauds.
+- **Did the domain change anything behind its owner's back?** A company watches the log for entries under its domain. An entry it did not make means its key is stolen, and it learns this in a day, not after the first diverted payment.
+- **Does everyone see the same history?** A log cannot show one buyer one account and another buyer another without leaving signed evidence.
+
+The log is optional, for companies and for receivers. It changes no file other than by
+the one member of section 14.3, no hash, no signature and no result of section 7. A
+receiver that does not implement it loses nothing it had.
+
+The log holds no account, no name and no clear-text data other than the domain and its
+public keys. It orders entries and gives them a time; it cannot make or change an entry,
+because every entry is signed by the domain's own keys.
+
+What is reused and what is new:
+
+| Part | Source |
+|---|---|
+| Leaf hash, node hash, tree head, inclusion proof, consistency proof and their checks | RFC 6962, section 2.1, as restated in RFC 9162, section 2.1. |
+| Signed tree head | C2SP `tlog-checkpoint`, as a C2SP `signed-note` with an Ed25519 key, as in the Go checksum database (sumdb) and Sigstore. |
+| Serving the tree and the entries | C2SP `tlog-tiles`. |
+| Witness cosignatures (optional) | C2SP `tlog-witness` and `tlog-cosignature`. |
+| Daily time anchor (optional) | OpenTimestamps. |
+| The entry and the payment commitment | This section. |
+
+No new proof format is defined. A Go program using `golang.org/x/mod/sumdb/tlog` and
+`golang.org/x/mod/sumdb/note` checks the leaf hashes, proofs and checkpoints of the test
+vectors (section 14.14) unchanged.
+
+### 14.2 Version
+
+Draft 3 adds this section and one optional payload member, `trust.logSalt` (section
+14.3). Because 1.1 is still a draft, the member is added to 1.1 itself and does not start
+a version 1.2. A file that carries it says `1.1` (section 1.1). A 1.0 reader ignores it,
+as every 1.1 member. A reader built on draft 1 or 2 of 1.1 refuses a file that carries it
+as not well formed, and must take the schema of draft 3; a draft makes no promise of
+stability. Entries carry their own version tag, `"v": "BIX1L"`.
+
+### 14.3 The payment commitment
+
+**The salt.** `trust.logSalt` (draft 3) holds 32 random bytes, base64url without padding
+in canonical form (43 characters, the last of `A E I M Q U Y c g k o s w 0 4 8`). It is
+inside the payload, so it is hashed and signed like the rest. It travels with the file to
+everyone the company gives the file to, and never into a log.
+
+A writer MUST draw a new salt from a cryptographically secure random source whenever the
+set of IBANs in `payment.accounts` changes, and MUST NOT draw a new one otherwise (a new
+salt changes the commitment, and the log would show a payment change that did not
+happen). A salt MUST NOT be reused across domains, and MUST NOT be the salt of the DNS
+digest record (section 13), which is public.
+
+**The commitment.**
+
+```
+commitment = SHA-256( UTF-8( "BIX1L-payment" LF canonical({ "domain": domain, "ibans": ibans, "salt": logSalt }) ) )
+```
+
+written as 64 lower-case hex digits. `LF` is U+000A; `canonical` is section 2.1. `domain`
+is the domain of the entry, lower case, in its `xn--` form. `ibans` is the list of the IBANs
+of `payment.accounts`, normalised as in section 13.3 (upper case, only `A-Z 0-9`), each
+once, sorted. `logSalt` is the text of the member as written. A file without
+`trust.logSalt` or without an account has no commitment.
+
+The prefix separates the commitment from every other hash of this specification. The
+domain inside binds it to one domain: a commitment copied into another domain's entry
+matches no file. The salt makes it a hiding commitment: without the salt, nobody can test
+a guessed IBAN against it.
+
+**What it covers.** The set of IBANs only. A change of BIC, holder name or bank name does
+not change the commitment. The fraud this section is built against is a changed account.
+
+### 14.4 Entries
+
+An entry is one JSON object, written in canonical form (section 2.1). The bytes of that
+canonical form, UTF-8, are the leaf of the Merkle tree. An entry is at most 4,096 bytes.
+
+| Member | Required | Content |
+|---|---|---|
+| `v` | yes | `BIX1L`. |
+| `kind` | yes | `key-publish`, `key-rotate`, `key-revoke` or `payment-change`. |
+| `domain` | yes | The domain, lower case, `xn--` form, no final dot. |
+| `keys` | yes | The public keys (section 5.1, base64url, 43 characters) of the domain in force after this entry: 1 to 8, sorted, none twice. The key ID of each is its `kid` (section 5.1). |
+| `revoked` | in `key-revoke` only | The keys this entry revokes: 1 to 8, sorted, each in force before the entry, none in `keys`. |
+| `payment` | no | The commitment (section 14.3) in force after this entry. Absent when the domain lists no account or does not log its payment data. |
+| `issued` | yes | When the domain made the entry, UTC: `2027-03-01T08:30:00Z`. |
+| `prev` | yes, except in the first | The leaf hash (section 14.5, 64 lower-case hex digits) of the previous entry of this domain in this log. |
+| `sigs` | yes | 1 to 4 signatures, each `{ "key": ..., "sig": ... }`: an Ed25519 signature (86 characters, base64url) over the bytes of `BIX1L`, one line feed, and the canonical form of the entry without `sigs`. No key signs twice. |
+
+No other member is allowed. Each entry states the whole state after it (all keys and the
+current commitment), so a receiver needs only the latest entry to judge a file, and the
+earlier ones to see when the state changed.
+
+**Kinds.**
+
+| Kind | Meaning | Rule against the previous entry of the domain |
+|---|---|---|
+| `key-publish` | The first entry of a domain, or keys added. | The first entry of a domain MUST be `key-publish`. Later: `keys` holds every earlier key and at least one more. `payment` unchanged. |
+| `key-rotate` | Keys replaced. | `keys` differs. `payment` unchanged. |
+| `key-revoke` | Keys lost or stolen. | `revoked` lists keys in force before; `keys` holds none of them. `payment` unchanged. |
+| `payment-change` | The set of IBANs changed (or the first commitment). | `keys` unchanged; `payment` differs (it may be absent: no account any more). |
+
+"Unchanged" means both absent or both the same value. A key entry never changes the
+payment commitment and a payment entry never changes the keys, so a receiver can tell a
+change of accounts from a change of keys without the salt.
+
+**Who signs.** Every signature MUST be by a key in `keys`, or by a key in force before the
+entry that this entry does not revoke. At least one signature MUST be by a key in `keys`.
+So a rotation is signed by the old and the new key, and a revocation by a key that stays.
+A revoked key never signs again.
+
+**Continuity and reset.** An entry continues the domain's history if at least one
+signature is by a key in force before it and not revoked by it. An entry that does not is
+a reset: the domain lost every key and starts over. A log accepts a reset (section 14.6
+still requires the domain to publish the new keys), and a receiver warns about it (section
+14.7).
+
+**`issued`** is never earlier than the `issued` of the previous entry of the domain.
+
+### 14.5 Tree, checkpoints and proofs
+
+**Hashes.** For an entry with leaf bytes `e`, as RFC 6962:
+
+```
+leaf hash = SHA-256(0x00 || e)
+node hash = SHA-256(0x01 || left || right)
+```
+
+The tree head of `n` leaves is MTH of RFC 6962 section 2.1: one leaf is its leaf hash; for
+more, split at the largest power of two `k` smaller than `n` and hash the heads of the
+first `k` and the remaining `n - k` leaves with the node hash. An inclusion proof is the
+audit path PATH(m, D[n]) of RFC 6962 section 2.1.1; a consistency proof is PROOF(m, D[n])
+of section 2.1.2. A receiver checks them by the algorithms of RFC 9162 sections 2.1.3.2
+and 2.1.4.2. The leaves are in the order the log added them; an entry's index is its
+position, from 0.
+
+**Checkpoints.** The log signs its tree head as a C2SP `tlog-checkpoint`:
+
+```
+log.example/test
+7
+O02ym8OG2NMVGE17qlmgn3kAQgbHc57hhfnY6L/ut9Y=
+```
+
+three lines, each ending in a line feed: the origin (the log's name, no spaces, no `+`),
+the tree size in decimal, the tree head in standard base64 with padding. Further lines
+are extensions, which this section does not use. The text is signed as a C2SP
+`signed-note`: a blank line follows the text, then one signature line per signer. A line
+is U+2014 (EM DASH), a space, the key name, a space, and the standard base64 of the 4-byte
+key hash and the 64-byte Ed25519 signature over the text. The key hash is the first 4
+bytes of SHA-256 over the key name, a line feed, the byte 0x01 and the 32-byte public
+key. The log signs under its origin as key name. The log's key is given in the
+`signed-note` verifier form: `log.example/test+64f997c6+ARdFU7RW3d/GkI7KscEB/mqyHiuqBhd5W31DpjSCmT/V`.
+
+A receiver accepts a checkpoint only if a signature line of the log key holds. Lines of
+other keys (witnesses, section 14.8) are ignored for that purpose.
+
+**Serving.** A log serves its checkpoint, its tiles and its entries as C2SP `tlog-tiles`
+under a URL prefix: `<prefix>/checkpoint`, `<prefix>/tile/<L>/<N>`,
+`<prefix>/tile/entries/<N>`. An entry bundle holds each entry as its leaf bytes with the
+two-byte length of `tlog-tiles`. From tiles a client computes any inclusion or consistency
+proof itself. Beside them a log offers:
+
+| Request | Answer |
+|---|---|
+| `POST <prefix>/add` with the leaf bytes of one entry | `200` and `{ "index": <n> }` once the entry is sequenced; an error with a one-line reason if it is refused (section 14.6). |
+| `GET <prefix>/domain/<domain>` | `{ "domain": "...", "entries": [ { "index": <n>, "entry": { ... } }, ... ] }`: every entry of the domain, oldest first. |
+
+The domain list is a convenience and proves nothing by itself: a receiver checks each
+entry's inclusion against a checkpoint, and the chain of `prev`. Whether the list is
+complete is what monitors check (section 14.9). A log SHOULD include every accepted entry
+in a checkpoint within one hour.
+
+### 14.6 Submitting, and what a log checks
+
+The company makes the entry, signs it, and sends it to each log it uses. It submits the
+entry before it sends the file with the new data, and waits until the entry is in a
+checkpoint, so that the file never arrives before its entry.
+
+A log MUST refuse an entry unless:
+
+1. It is well formed and follows the rules of section 14.4 against the latest entry of its domain in this log. `prev` MUST be the leaf hash of that latest entry, so there is one chain per domain per log and no fork.
+2. Every key in `keys`, and every key that signs it, is published by the domain at the time of submission, by the lookup of section 6 (key file, or `_bix` TXT records if there is no key file): not `revoked`, `from` not after today, `until` not before today. A key that a `key-revoke` entry revokes need not be published any more.
+3. `issued` is within one hour of the log's clock.
+
+A log MAY refuse more than ten entries per domain per day and MAY ask a client to slow
+down. A log never changes an entry. It does not check the payment commitment: it cannot,
+and it need not; the commitment is the domain's statement, signed by the domain's keys.
+
+### 14.7 What a receiver checks and shows
+
+A receiver that implements the log does this beside sections 7, 8 and 13, for a file with
+a commitment and a domain chosen as in section 13.5 (the domain it knows as the partner's,
+then a domain that signed the held file, then a confirmed signing domain):
+
+1. Find the logs (section 14.11). Fetch the domain's entries from each.
+2. Check each entry: its inclusion in a checkpoint the receiver accepts (section 14.8), the rules of section 14.4, and the chain of `prev`. If any check fails, the history is **invalid**.
+3. Judge the latest entry against the file:
+
+| Status | When |
+|---|---|
+| `not-logged` | The log has no entry for the domain. |
+| `no-commitment` | The file has no `trust.logSalt` or no account. |
+| `match` | The latest entry's `payment` is the file's commitment. |
+| `outdated` | An earlier entry has the file's commitment; the latest has another. |
+| `not-in-log` | No entry of the domain has the file's commitment. |
+| `invalid` | Step 2 failed. |
+
+For `match`, the payment data holds since the `issued` of the earliest entry in the
+unbroken run of latest entries that carry the commitment. If that entry is a
+`payment-change`, the accounts changed then; if it is the domain's first entry, they were
+first logged then, which is no change.
+
+**Warnings.**
+
+| Code | When | Weight |
+|---|---|---|
+| `payment-not-in-log` | `not-in-log`. | Stop. Confirm by phone, on a number already known, before paying. As `iban-changed-unproven`. |
+| `payment-outdated-in-log` | `outdated`. | Ask the partner for its current file, by a way already known, before paying. |
+| `payment-changed-recently` | `match`, and the run starts with a `payment-change` less than the recent window ago. | Confirm by phone, on a number already known, before the first payment to an account that is new for this partner. |
+| `key-revoked-in-log` | A key that signed the file is in `revoked` of an entry. | Treat the signature as `key-revoked` (section 7): the file is invalid. |
+| `log-key-reset` | A reset (section 14.4) less than the recent window ago. | As `payment-changed-recently`. |
+| `log-history-invalid` | `invalid`. | Take nothing from this log. Keep the evidence (section 14.8). |
+
+**The recent window** is 14 days unless the receiver sets another; a receiver MAY let the
+person set it. It is the time a company needs to notice a foreign entry by its monitor and
+revoke the key (section 14.9). A shorter window trusts the company's monitoring more.
+
+**Section 8.** The log adds to the continuity rule; it does not replace it. A changed IBAN
+that continues the held file (`iban-changed`) and was logged a few days ago also gets
+`payment-changed-recently`: a thief of the signing key passes the continuity rule, and the
+recent window is what catches him. In this draft a log match never turns
+`iban-changed-unproven` into `iban-changed`, and never makes a file confirmed. The result
+of section 7 stays the first thing a reader shows.
+
+**What the reader says.** "Payment data logged by muster-gmbh.example since 2027-03-01" for
+a match, with the domain and the date, never "verified". For `not-logged`, `no-commitment`
+or a log that cannot be reached, nothing is confirmed and nothing is warned; most domains
+will not log.
+
+**A log that cannot be reached.** The check fails open, never silently: the reader shows
+"Log not reachable: payment history not checked", and goes on with sections 7, 8 and 13.
+A log outage must not stop the payments of every company that uses it, and a log is not
+a party to the payment. One exception narrows this: a receiver that has seen the domain in
+a log before (section 14.11) SHOULD NOT release a first payment to an account that is new
+for this partner while that log cannot be reached, unless the change is confirmed by phone
+on a number already known. An attacker who blocks the log then gains nothing over the
+case without a log.
+
+### 14.8 One history for everyone: consistency, witnesses, gossip
+
+A log could show buyer A a tree in which `muster-gmbh.example` has the true account, and
+buyer B another tree in which it has a forger's (a split view). Each tree alone is
+consistent; only a comparison shows the fork. The rules:
+
+- **Keep the newest checkpoint.** A receiver keeps, per log, the largest checkpoint it has accepted. For each newer one it fetches or computes a consistency proof from the kept size and checks it (RFC 9162 section 2.1.4.2). A checkpoint that is not consistent with the kept one is refused, and both signed checkpoints are kept as evidence.
+- **Equivocation is provable.** Two checkpoints of one origin, both signed by the log key, of the same size with different heads, or of sizes for which no consistency proof exists, prove that the log forked. Anyone who holds such a pair SHOULD publish it; receivers then stop trusting that log.
+- **Witnesses (optional).** A witness (C2SP `tlog-witness`) cosigns a checkpoint (C2SP `tlog-cosignature`) only after it has checked consistency with the last checkpoint it cosigned for that log. A receiver MAY require cosignatures of at least `k` witnesses it has configured. A split view then needs the log and `k` witnesses to collude.
+- **Gossip.** Software that runs at many receivers SHOULD let its installations compare checkpoints, for example through its vendor's server or by sending the newest checkpoint along with its own traffic. Checkpoints hold no personal data and may be shared freely.
+
+### 14.9 Monitors
+
+A monitor reads every entry of a log, from the entry tiles, and checks that the tiles
+match the checkpoints. A company SHOULD run a monitor for its own domains, or use a
+service that does, and check at least daily:
+
+- Every entry under its domain MUST be one it made. A foreign entry means a stolen key or a taken-over domain: revoke the key in the key file (section 6.1), log a `key-revoke` entry, log a `payment-change` back to the true accounts if needed, and tell its partners by a way they already know.
+- The domain list (section 14.5) MUST show every entry the monitor found under the domain. A log that hides entries from that list is misbehaving.
+
+A monitor also sees resets, and entries under look-alike domains, which a company MAY
+watch too.
+
+### 14.10 Operators
+
+- **Several logs.** A company MAY submit each entry to several logs. A receiver MAY require entries in more than one of the logs it trusts. Each log has its own chain per domain; a receiver judges each log alone, and a `not-in-log` or `invalid` in any log it trusts is reported.
+- **No log is a party.** A log learns domains, public keys, commitments and times. It cannot read an account, cannot make an entry, and cannot change one without breaking signatures and proofs.
+- **Time anchor (optional).** An operator MAY stamp, at least once a day, the SHA-256 of its newest checkpoint text with OpenTimestamps, and serve the proof at `<prefix>/ots/<size>.ots`. The proof shows that a tree of that size and head existed before a Bitcoin block; it bounds how far a log could back-date a fork. Only an aggregated hash reaches the block chain. No entry is stored on a block chain, and no token is involved.
+- **Operation.** A log SHOULD keep running for years, publish its policy (who may submit, rate limits, retention, how it handles erasure requests, section 14.12) and announce a shutdown at least a year ahead. When a log shuts down, it freezes: it serves its last checkpoint and tiles read-only.
+
+### 14.11 Finding logs
+
+There is no registry. At the time of draft 3 no log is operated for this specification, so
+this section lists none. A later draft lists the known logs here, each with its origin,
+URL prefix and verifier key.
+
+- **The receiver's list.** A receiver configures the logs it trusts: origin, URL prefix, verifier key. Only those count.
+- **The domain names its logs.** In its key file (section 6.1) a company MAY add `"logs": ["log.example/test"]`: the origins of the logs it submits to. A company with DNS only MAY publish one TXT record per log at `_bix-log.<domain>`: `v=BIX1L; o=log.example/test`. A receiver looks in each named log that is on its own list, and MAY look in all logs on its list.
+- **Remember.** A receiver that has once found the domain in a log SHOULD keep looking there for that domain, whatever the key file names later. Otherwise an attacker who takes over the domain removes the `logs` member and the log is never asked.
+
+A key file reader that does not know `logs` ignores it, as section 6.1 allows any reader
+to ignore members it does not use.
+
+### 14.12 Personal data and deletion
+
+An entry holds a domain, public keys, a salted commitment, times, a hash of the previous
+entry and signatures. It holds no IBAN, no name, no address and no contact.
+
+**The commitment discloses no account.** An IBAN has little entropy: a German IBAN of a
+known bank has at most 10^10 candidates, so a plain SHA-256 of it is found by trying all,
+in minutes, and stays personal data for a sole trader's account. With a 256-bit secret
+salt a guess cannot be tested without the salt; the work to find the salt is 2^256. The
+log operator and the public do not hold the salt. Whether such a value is personal data
+under the GDPR depends on whether its holder has means reasonably likely to be used to
+link it to a person (Recital 26 GDPR; Court of Justice, C-582/14 Breyer, 19.10.2016). Those
+who hold the salt hold the file, and with it the IBAN in clear; the log tells them nothing
+about the account they did not have. A holder of an old file learns nothing about a new
+account either, because the salt changes with every change of accounts (section 14.3).
+
+**What the log does disclose.** That a domain logs, when it changed keys, and when it
+changed accounts, and how often. For a company this is business data. For a sole trader
+whose domain is his name (`erika-mustermann.example`), the domain and these times are
+personal data about him. Such a trader SHOULD weigh this before logging, or log under a
+business domain. Entries exist only when the domain's own key submits them; nobody can
+log a domain without its keys.
+
+**Lawful basis and erasure.** A log processes entries to prevent payment fraud, a
+legitimate interest (Article 6(1)(f) GDPR; Recital 47 names fraud prevention as one). A log
+cannot remove a leaf without breaking every later tree head. On a justified erasure
+request an operator MAY stop serving the entry's bytes (in entry bundles and the domain
+list) while the leaf hash stays in the tree, so every proof of other entries still holds.
+The leaf hash reveals nothing without the entry: the entry holds 64-byte signatures. A
+receiver that meets a withheld entry of a domain treats the domain's history in that log
+as not available, not as invalid. A log publishes how it handles such requests (section
+14.10).
+
+### 14.13 Security considerations
+
+- **Equivocation.** A log can sign two different histories. Consistency checks, kept checkpoints, witnesses and gossip (section 14.8) make this detectable and provable; they do not prevent it. A receiver that requires no witness and never compares checkpoints is exposed to a log that targets it alone.
+- **A log that hides entries.** A log can leave an entry out of the domain list, or refuse to sequence an entry. Monitors (section 14.9) catch the first; the company catches the second when its entry does not appear within the hour, and submits to another log.
+- **Spam and flooding.** Only a key the domain publishes at the time can submit, and a log may limit entries per domain per day (section 14.6). An attacker can flood the log only under domains whose keys he controls, which costs a domain each, and makes no entry under anyone else's.
+- **A stolen key.** The thief can sign a `payment-change` to his account while the key is still published, and also a matching file; the log does not stop this. It makes it visible: the company's monitor sees the foreign entry within a day, revokes the key in its key file (section 6.1) and in the log, and logs the true accounts again. Receivers see `payment-changed-recently` during the window, and `key-revoked-in-log` after. The thief cannot add keys of his own (section 14.6, rule 2), and cannot revoke the company's keys without publishing that under the domain.
+- **A taken-over domain.** Whoever controls the domain's web server or DNS can publish keys and log entries under them. The log records this in public, with a reset if he lacks the old keys; the company's monitor sees it. The call on a number already known stays the control that works.
+- **Timing.** `issued` is written by the signer and checked by the log only within an hour (section 14.6). It is as good as the log's clock and honesty; witnesses and the daily time anchor (section 14.10) bound how far a log can move it. The recent window measures from `issued`. A company that submits its entry and sends the new file at once gives its own monitor no head start; this is intended, since the window protects receivers, not the company.
+- **The DNS digest record is not this commitment.** The digest of section 13.4 uses a salt that is public by design, because it must be checkable by anyone holding only an IBAN off a plain PDF invoice. So it is open to a targeted search, as section 9 says: some hundreds to some thousands of euros of computing per bank code reveal an account behind a digest. The log commitment uses a secret salt, 256 bits, and the full SHA-256 output, because only holders of the file need to check it. The two cannot be aligned without losing one of the two purposes, and they MUST NOT share a salt. A company that publishes a DNS digest record has published, in effect, its account to anyone who pays for the search; the log adds no leak on top of that.
+- **The recent window is a trade-off.** A forger who waits until the window has passed must keep a stolen key unnoticed that long; a monitoring company makes that unlikely. A company without a monitor gets little from the window.
+- **Old files.** A receiver that holds an older file gets `payment-outdated-in-log`. A forger who replays a genuine old file gains nothing: its accounts are the company's own earlier accounts, and the warning asks for the current file.
+- **What a match does not prove.** That the account belongs to the company. A log match shows only that the domain's key logged these accounts. Verification of Payee and the call on a number already known keep their place.
+
+### 14.14 Test vectors
+
+`log` in `test/vectors.json` holds: the log key and a witness key (public test keys, with
+their seeds); salted commitments with the message they hash; seven signed entries of
+three domains (publish, rotate, payment change, adding a key, revoke, a domain without
+accounts) with their signed message, canonical form and leaf hash; the tree heads of
+sizes 1 to 7; every inclusion proof and every consistency proof in that tree; signed
+checkpoints of sizes 4 and 7, one with a witness line; and histories a receiver must judge
+as written, with status and warning codes (a current file, a recent change, an older file,
+a forged file, a revoked signing key, a broken chain, a changed commitment, a reset).
+Both implementations reproduce them. The signature lines in the file are written with the
+JSON escape `\u2014`.

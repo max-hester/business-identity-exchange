@@ -1,6 +1,6 @@
 # BIX: die Stammdaten Ihres Unternehmens in einer Datei
 
-Max Hester. Kurzübersicht. BIX 1.1, Draft 2, 12.12.2026. Lizenz: CC BY 4.0.
+Max Hester. Kurzübersicht. BIX 1.1, Draft 3, 14.12.2026. Lizenz: CC BY 4.0.
 
 ## Was es ist
 
@@ -16,13 +16,13 @@ BIX (Business Identity Exchange) ist eine kleine Datei mit allem, was ein andere
 
 | Bereich | Inhalt |
 |---|---|
-| Erreichbarkeit | Mehrere Telefonnummern und E-Mail-Adressen, je mit Bezeichnung: mobil, Büro, Rechnungen. |
+| Erreichbarkeit | Mehrere Telefonnummern und E-Mail-Adressen, je mit Bezeichnung (mobil, Büro). |
 | Nachweise | Freistellungsbescheinigung (§ 48b EStG), USt 1 TG (§ 13b UStG), Unbedenklichkeitsbescheinigungen von Krankenkasse und Berufsgenossenschaft, Betriebshaftpflicht, VS-Nachhaltigkeitsbericht, Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO). Je mit Aussteller, Gültigkeit und Prüfsumme der PDF. |
 | Zahlung | Skonto-Staffeln und die Zahlungswege, die Sie annehmen. |
 | Bestellungen | Ob eine Bestellnummer Pflicht ist und welche Angaben auf jeder Rechnung stehen müssen. |
 | Orte | Lieferadressen und Baustellen mit Warenannahmezeiten. |
 | Vertretung | Wer allein oder gemeinsam zeichnet, Prokura, Schlüssel für signierte Dokumente. |
-| DNS-Prüfung | Ein DNS-Eintrag: Jeder gleicht die IBAN einer Rechnung mit Ihrer Domain ab. |
+| DNS und Log | Ein DNS-Eintrag: Jeder gleicht die IBAN einer Rechnung mit Ihrer Domain ab. Ein Transparenzlog zeigt, seit wann Ihre Konten gelten. |
 
 ## So funktioniert es
 

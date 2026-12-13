@@ -1,6 +1,6 @@
 # BIX-Dokumentation
 
-Autor: Max Hester. Stand: Draft 1, 05.12.2026; DNS-Digest-Eintrag 12.12.2026. Lizenz dieser Dokumentation: CC BY 4.0.
+Autor: Max Hester. Stand: Draft 1, 05.12.2026; DNS-Digest-Eintrag 12.12.2026; Transparenzlog 14.12.2026. Lizenz dieser Dokumentation: CC BY 4.0.
 
 BIX (Business Identity Exchange) ist eine kleine Datei, die sagt, wer ein Unternehmen
 ist. Sie ist für die Menschen und Programme gedacht, die diesem Unternehmen Rechnungen
@@ -24,7 +24,7 @@ Diese Seite sagt Ihnen, was Sie in welcher Reihenfolge lesen. English:
 1. [Die Kurzübersicht](../../papers/BIX-onepager.de.md).
 2. [Leitfaden: eine Datei empfangen und prüfen](leitfaden-empfangen.md): öffnen, prüfen, die vier Ergebnisse, was bei geänderter Bankverbindung zu tun ist, was Sie weiter von Hand tun.
 3. [Das Whitepaper](../../papers/BIX-whitepaper.de.md): wie BIX neben der Empfängerüberprüfung der Banken, der E-Rechnung und den Identitätsstandards steht.
-4. [Die Spezifikation](../../spec/BIX-1.1.md), Abschnitte 3.10, 7, 8, 11 und 13 (der DNS-Digest-Eintrag), wenn Sie die Regeln für Ihre Kreditorenbuchhaltung festlegen. Die Spezifikation ist englisch.
+4. [Die Spezifikation](../../spec/BIX-1.1.md), Abschnitte 3.10, 7, 8, 11, 13 (der DNS-Digest-Eintrag) und 14 (das Transparenzlog), wenn Sie die Regeln für Ihre Kreditorenbuchhaltung festlegen. Die Spezifikation ist englisch.
 
 ### Sie entwickeln Software und setzen das Format um
 
@@ -188,6 +188,19 @@ Prüfwerte Ihrer IBANs und anderer Werte. Ein Partner prüft einen Wert dagegen,
 einer unsignierten Datei oder von einer einfachen PDF-Rechnung. Seine Software zeigt
 "Unsigned, IBAN confirmed by DNS of Ihre Domain", nie "gültig": Das DNS bestätigt den
 Wert, nicht, wer die Datei geschrieben hat.
+
+### Sehen meine Partner, wann sich meine Bankverbindung geändert hat, und sehe ich, wer sie ändert?
+
+Ja, wenn Sie ein Transparenzlog nutzen (Spezifikation, Abschnitt 14, seit 1.1 Draft 3;
+freiwillig). Für jede Änderung von Schlüsseln oder Konten signieren Sie mit dem Schlüssel
+Ihrer Domain einen kurzen Eintrag und senden ihn an ein öffentliches Log. Der Eintrag
+enthält Ihre Domain, Ihre öffentlichen Schlüssel und eine Festlegung (Commitment) auf Ihre
+Konten, nie die IBAN: Die Festlegung entsteht mit einem geheimen Salt, das nur in Ihrer
+Datei steht. Ein Partner, der Ihre Datei hat, prüft, ob ihre Konten die eingetragenen
+sind und seit wann; eine Änderung vor wenigen Tagen wird gemeldet, denn dann geschehen die
+meisten Betrugsfälle. Sie selbst, oder ein Dienst, beobachten das Log auf Einträge unter
+Ihrer Domain: Ein Eintrag, den Sie nicht gemacht haben, heißt, Ihr Schlüssel ist gestohlen.
+Ein Log wird noch nicht betrieben; Format, Regeln und Testvektoren stehen.
 
 ### Wer kann die Datei lesen?
 

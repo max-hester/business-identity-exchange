@@ -79,6 +79,10 @@ const SPECS: Spec[] = [
   { name: 'power without representatives', payload: every11, change: (p) => delete p.entity.representatives, problem: '$.payload.entity.powers[0].name' },
   { name: 'document key with a wrong key ID', payload: every11, change: (p) => (p.entity.powers[0].keys[0].kid = '0000000000000000'), problem: '$.payload.entity.powers[0].keys[0].kid' },
   { name: 'document key of another algorithm', payload: every11, change: (p) => (p.entity.powers[0].keys[0].alg = 'RS256'), problem: '$.payload.entity.powers[0].keys[0].alg' },
+  { name: 'draft 3: logSalt for the transparency log', payload: base, change: (p) => (p.trust = { domain: 'beispiel.example', logSalt: 'gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8' }) },
+  { name: 'draft 3: logSalt in a file that says 1.0', bix: '1.0', payload: base, change: (p) => (p.trust = { logSalt: 'gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp8' }), problem: '$.payload.trust.logSalt' },
+  { name: 'draft 3: logSalt of 16 bytes', payload: base, change: (p) => (p.trust = { logSalt: 'AAECAwQFBgcICQoLDA0ODw' }), problem: '$.payload.trust.logSalt' },
+  { name: 'draft 3: logSalt not canonical base64url', payload: base, change: (p) => (p.trust = { logSalt: 'gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp9' }), problem: '$.payload.trust.logSalt' },
   { name: 'limit without currency', payload: every11, change: (p) => (p.entity.powers[0].limit = { amount: '10000.00' }), problem: '$.payload.entity.powers[0].limit.currency' },
 ]
 
