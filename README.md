@@ -48,6 +48,7 @@ that rule.
 | [docs/de/README.md](docs/de/README.md) | Dokumentation auf Deutsch, with [Leitfaden senden](docs/de/leitfaden-senden.md) and [Leitfaden empfangen](docs/de/leitfaden-empfangen.md). |
 | White paper | [English](papers/BIX-whitepaper.en.md) ([PDF](papers/BIX-whitepaper.en.pdf)), [Deutsch](papers/BIX-whitepaper.de.md) ([PDF](papers/BIX-whitepaper.de.pdf)) |
 | One-pager | [English](papers/BIX-onepager.en.md) ([PDF](papers/BIX-onepager.en.pdf)), [Deutsch](papers/BIX-onepager.de.md) ([PDF](papers/BIX-onepager.de.pdf)) |
+| The Hybrid Contract | White paper, draft 8, December 2026: a PDF/A-3 contract that carries its text, the parties' BIX files, its evidence and an optional selfie video confirmation. [PDF](papers/hybrid-contract-whitepaper.pdf) |
 
 ## What is here
 
